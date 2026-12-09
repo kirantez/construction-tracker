@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kiran Teja - G+2 Construction Cost Estimator & Budget Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;600;700&display=swap" rel="stylesheet">
+  
+  <style>
+    :root {
+      --brand-primary: #808080;
+      --brand-secondary: #BABABA;
+      --brand-accent-green: #58BA48;
+      --brand-accent-lime: #A5DD00;
+      --bg: #f5f6f8;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --ink: #1e293b;
+      --muted: #64748b;
+      --radius: 10px;
+      --shadow: 0 4px 6px -1px rgb(0 0 0 / 0.05);
+      --font: "Arimo", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: var(--font); background: var(--bg); color: var(--ink); line-height: 1.5; }
+
+    header {
+      background: var(--surface);
+      border-bottom: 2px solid var(--brand-primary);
+      padding: 16px 24px;
+      position: sticky; top: 0; z-index: 100;
+      box-shadow: var(--shadow);
+    }
+    .header-content {
+      max-width: 1400px; margin: 0 auto;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+    }
+    .brand-title h1 { font-size: 1.3rem; font-weight: 700; color: var(--ink); }
+    .brand-title p { font-size: 0.8rem; color: var(--muted); }
+
+    .btn {
+      font-family: var(--font); font-size: 0.85rem; font-weight: 600;
+      padding: 8px 16px; border-radius: 6px; border: 1px solid transparent;
+      cursor: pointer; transition: all 0.2s ease; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn-primary { background: var(--brand-primary); color: #fff; }
+    .btn-accent { background: var(--brand-accent-green); color: #fff; }
+    .btn-secondary { background: var(--surface); color: var(--ink); border-color: var(--brand-secondary); }
+    .btn:hover { opacity: 0.9; }
+
+    .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+
+    .info-strip {
+      background: #f8fafc; border-left: 4px solid var(--brand-accent-green);
+      padding: 10px 16px; border-radius: 0 6px 6px 0; margin-bottom: 20px; font-size: 0.85rem; color: var(--muted);
+    }
+
+    .tab-nav {
+      display: flex; gap: 8px; border-bottom: 2px solid var(--border);
+      margin-bottom: 20px; overflow-x: auto;
+    }
+    .tab-btn {
+      padding: 10px 16px; font-size: 0.9rem; font-weight: 600; color: var(--muted);
+      background: none; border: none; border-bottom: 3px solid transparent; cursor: pointer;
+    }
+    .tab-btn.active { color: var(--brand-primary); border-bottom-color: var(--brand-primary); }
+
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    .kpi-row {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px; margin-bottom: 20px;
+    }
+    .kpi-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow);
+      border-top: 4px solid var(--brand-secondary);
+    }
+    .kpi-card.accent-green { border-top-color: var(--brand-accent-green); }
+    .kpi-card.accent-gray { border-top-color: var(--brand-primary); }
+    .kpi-label { font-size: 0.75rem; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+    .kpi-val { font-size: 1.5rem; font-weight: 700; margin-top: 4px; }
+    .kpi-sub { font-size: 0.75rem; color: var(--muted); margin-top: 4px; }
+
+    .grid-main { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
+    @media (max-width: 960px) { .grid-main { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 20px; margin-bottom: 20px; box-shadow: var(--shadow);
+    }
+    .card-title {
+      font-size: 1.05rem; font-weight: 700; margin-bottom: 14px;
+      border-left: 3px solid var(--brand-primary); padding-left: 10px;
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th {
+      background: #f8fafc; padding: 10px 12px; text-align: left;
+      font-weight: 700; color: var(--muted); border-bottom: 2px solid var(--border);
+    }
+    td { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+    .text-right { text-align: right; }
+    .text-center { text-align: center; }
+
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 0.7rem; font-weight: 700; text-transform: uppercase;
+    }
+    .badge-primary { background: #e0e7ff; color: #3730a3; }
+    .badge-success { background: #dcfce7; color: #166534; }
+    .badge-warning { background: #fef9c3; color: #854d0e; }
+    .badge-danger { background: #fee2e2; color: #991b1b; }
+
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 4px; }
+    .form-control {
+      width: 100%; padding: 8px 10px; border: 1px solid var(--border);
+      border-radius: 6px; font-family: var(--font); font-size: 0.85rem;
+    }
+
+    .progress-bar-wrapper {
+      background: #e2e8f0; border-radius: 999px; height: 10px; overflow: hidden; margin: 8px 0;
+    }
+    .progress-bar { height: 100%; background: var(--brand-accent-green); transition: width 0.3s; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="header-content">
+      <div class="brand-title">
+        <h1>Kiran Teja - G+2 Residential Construction Tracker</h1>
+        <p>Andhra Pradesh (4,884 SFT) | Local Trial Mode (No Apps Script Required)</p>
+      </div>
+      <div style="display: flex; gap: 8px;">
+        <button class="btn btn-secondary" onclick="exportToCSV()">Export CSV for Google Sheets</button>
+        <button class="btn btn-primary" onclick="resetTrialData()">Reset Baseline</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="info-strip">
+      <strong>Trial Mode Active:</strong> Data is running directly inside your browser. All updates persist in your local storage and can be exported directly to Google Sheets anytime.
+    </div>
+
+    <!-- Tab Navigation -->
+    <div class="tab-nav">
+      <button class="tab-btn active" onclick="showTab('tab-health')">1. Overview & Health</button>
+      <button class="tab-btn" onclick="showTab('tab-estimates')">2. Estimates (Primary vs Secondary)</button>
+      <button class="tab-btn" onclick="showTab('tab-expenses')">3. Live Expense Log</button>
+      <button class="tab-btn" onclick="showTab('tab-loan')">4. Home Loan & Repayment</button>
+    </div>
+
+    <!-- TAB 1: OVERVIEW & HEALTH -->
+    <div id="tab-health" class="tab-pane active">
+      <div class="kpi-row">
+        <div class="kpi-card accent-gray">
+          <div class="kpi-label">Total Slab Area</div>
+          <div class="kpi-val">4,884 <span style="font-size:0.9rem;">SFT</span></div>
+          <div class="kpi-sub">GF: 1779 | FF: 1834 | SF: 1271 SFT</div>
+        </div>
+        <div class="kpi-card accent-gray">
+          <div class="kpi-label">Estimated Budget</div>
+          <div class="kpi-val" id="kpi-est-budget">₹0</div>
+          <div class="kpi-sub" id="kpi-sft-rate">₹0 / SFT</div>
+        </div>
+        <div class="kpi-card accent-green">
+          <div class="kpi-label">Actual Spent</div>
+          <div class="kpi-val" id="kpi-spent">₹0</div>
+          <div class="kpi-sub" id="kpi-spent-pct">0% of budget</div>
+        </div>
+        <div class="kpi-card" id="card-cushion">
+          <div class="kpi-label">Remaining Cushion</div>
+          <div class="kpi-val" id="kpi-cushion">₹0</div>
+          <div class="kpi-sub" id="kpi-cushion-sub">Healthy</div>
+        </div>
+      </div>
+
+      <div class="grid-main">
+        <div>
+          <!-- Budget Health Table -->
+          <div class="card">
+            <div class="card-title">Category-wise Budget Health (Auto-Calculated)</div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Category ID</th>
+                  <th>Category Name</th>
+                  <th>Type</th>
+                  <th class="text-right">Estimated (₹)</th>
+                  <th class="text-right">Actual Spent (₹)</th>
+                  <th class="text-center">Status</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-health"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Sidebar: Quick Entry -->
+        <div>
+          <div class="card">
+            <div class="card-title" style="border-left-color: var(--brand-accent-green);">Quick Expense Entry</div>
+            <form onsubmit="handleQuickEntry(event)">
+              <div class="form-group">
+                <label>Date</label>
+                <input type="date" id="qe-date" class="form-control" required>
+              </div>
+              <div class="form-group">
+                <label>Category</label>
+                <select id="qe-category" class="form-control" onchange="updateSubcategories()" required></select>
+              </div>
+              <div class="form-group">
+                <label>Subcategory</label>
+                <select id="qe-subcategory" class="form-control" required></select>
+              </div>
+              <div class="form-group">
+                <label>Description</label>
+                <input type="text" id="qe-desc" placeholder="e.g. 100 bags Ultratech Cement" class="form-control" required>
+              </div>
+              <div class="form-group">
+                <label>Amount (₹)</label>
+                <input type="number" id="qe-amount" placeholder="Amount in INR" class="form-control" required min="1">
+              </div>
+              <div class="form-group">
+                <label>Fund Source</label>
+                <select id="qe-fund" class="form-control" required>
+                  <option value="Home_Loan">Home Loan</option>
+                  <option value="Personal_Funds">Personal Funds</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Logged By</label>
+                <select id="qe-author" class="form-control" required>
+                  <option value="Kiran">Kiran</option>
+                  <option value="Dad">Dad</option>
+                </select>
+              </div>
+              <button type="submit" class="btn btn-accent" style="width: 100%; justify-content: center; margin-top: 8px;">Log Transaction</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: DETAILED ESTIMATES -->
+    <div id="tab-estimates" class="tab-pane">
+      <div class="card">
+        <div class="card-title">Pre-Filled Baseline Estimates (Primary vs Secondary Taxonomy)</div>
+        <table>
+          <thead>
+            <tr>
+              <th>Category ID</th>
+              <th>Sub-Category ID</th>
+              <th>Type</th>
+              <th>Description / Benchmark</th>
+              <th class="text-right">Estimated Cost (₹)</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-estimates"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB 3: EXPENSE LOG -->
+    <div id="tab-expenses" class="tab-pane">
+      <div class="card">
+        <div class="card-title">Active Transaction Ledger (Expense_Log)</div>
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Category</th>
+              <th>Subcategory</th>
+              <th>Description</th>
+              <th>Fund Source</th>
+              <th>Author</th>
+              <th class="text-right">Amount (₹)</th>
+              <th class="text-center">Action</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-expenses"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB 4: HOME LOAN & REPAYMENT -->
+    <div id="tab-loan" class="tab-pane">
+      <div class="grid-main">
+        <div class="card">
+          <div class="card-title">Home Loan Annual Repayment Schedule (20-Year Amortization)</div>
+          <table>
+            <thead>
+              <tr>
+                <th>Year</th>
+                <th class="text-right">Opening (₹)</th>
+                <th class="text-right">Total Payment (₹)</th>
+                <th class="text-right">Principal (₹)</th>
+                <th class="text-right">Interest (₹)</th>
+                <th class="text-right">Closing (₹)</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-loan"></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Loan Summary</div>
+          <div style="font-size: 0.9rem; line-height: 1.8;">
+            <div><strong>Sanctioned:</strong> ₹50,00,000</div>
+            <div><strong>Interest Rate:</strong> 8.5% p.a.</div>
+            <div><strong>Tenure:</strong> 20 Years (240 Months)</div>
+            <hr style="margin: 10px 0; border: none; border-top: 1px solid var(--border);">
+            <div><strong>Monthly EMI:</strong> <span id="loan-emi-val" style="color: var(--brand-accent-green); font-size: 1.2rem; font-weight: 700;">₹43,391</span></div>
+            <div><strong>Total Interest:</strong> ₹54,13,879</div>
+            <div><strong>Total Repayment:</strong> ₹1,04,13,879</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // 1. DATA TAXONOMY AND BASELINE PRESETS
+    const baselineEstimates = [
+      { catId: "CAT_CIVIL_STRUCTURE", catName: "Civil & Structure (Grey Stage)", subId: "SUB_CEMENT", type: "Primary", desc: "1,953 Bags @ ₹400", cost: 781200 },
+      { catId: "CAT_CIVIL_STRUCTURE", catName: "Civil & Structure (Grey Stage)", subId: "SUB_STEEL_FE550", type: "Primary", desc: "19.5 Tons @ ₹65,000", cost: 1269840 },
+      { catId: "CAT_CIVIL_STRUCTURE", catName: "Civil & Structure (Grey Stage)", subId: "SUB_RIVER_ROBO_SAND", type: "Primary", desc: "8,791 CFT @ ₹40", cost: 351640 },
+      { catId: "CAT_CIVIL_STRUCTURE", catName: "Civil & Structure (Grey Stage)", subId: "SUB_COARSE_AGGREGATE", type: "Primary", desc: "6,593 CFT @ ₹45", cost: 296685 },
+      { catId: "CAT_CIVIL_STRUCTURE", catName: "Civil & Structure (Grey Stage)", subId: "SUB_BRICKS_BLOCKS", type: "Primary", desc: "131,868 pcs @ ₹8", cost: 1054944 },
+      { catId: "CAT_CIVIL_STRUCTURE", catName: "Civil & Structure (Grey Stage)", subId: "SUB_CIVIL_LABOUR_EXCAV_FOOTING", type: "Primary", desc: "Foundation & masonry labor", cost: 885491 },
+
+      { catId: "CAT_FINISHES", catName: "Finishes (Flooring, Painting)", subId: "SUB_TILES_FLOORING", type: "Primary", desc: "Vitrified tiles (Budget)", cost: 1200000 },
+      { catId: "CAT_FINISHES", catName: "Finishes (Flooring, Painting)", subId: "SUB_WALL_CEILING_PAINT", type: "Primary", desc: "Standard emulsion", cost: 600000 },
+      { catId: "CAT_FINISHES", catName: "Finishes (Flooring, Painting)", subId: "SUB_LABOUR_PAINTING_TILING", type: "Primary", desc: "Finishing labor", cost: 642000 },
+
+      { catId: "CAT_PLUMBING", catName: "Plumbing & Sanitary", subId: "SUB_PIPES_FITTINGS", type: "Primary", desc: "PVC/CPVC pipelines", cost: 150000 },
+      { catId: "CAT_PLUMBING", catName: "Plumbing & Sanitary", subId: "SUB_SANITARYWARE", type: "Primary", desc: "Basic commodes, washbasins, taps", cost: 100000 },
+
+      { catId: "CAT_ELECTRICAL", catName: "Electrical Work", subId: "SUB_WIRING_CONDUITS", type: "Primary", desc: "Standard copper wiring", cost: 120000 },
+      { catId: "CAT_ELECTRICAL", catName: "Electrical Work", subId: "SUB_SWITCHES_MCBS", type: "Primary", desc: "Modular switches & breakers", cost: 80000 },
+
+      { catId: "CAT_LIFT_ENHANCEMENT", catName: "Automatic Residential Lift", subId: "SUB_ELEVATOR_EQUIP_INSTALL", type: "Secondary", desc: "4-Passenger automatic lift", cost: 500000 },
+      { catId: "CAT_WOODWORK_ENHANCEMENT", catName: "Minimal Woodwork (Cupboards)", subId: "SUB_WARDROBES_CABINETS", type: "Secondary", desc: "Kitchen & bedroom wardrobes", cost: 350000 },
+      { catId: "CAT_PROFILE_LIGHTING_ENHANCEMENT", catName: "Profile Track Lighting", subId: "SUB_LED_STRIPS_TRACKS_DRIVERS", type: "Secondary", desc: "Whole-house profile tracks", cost: 150000 },
+      { catId: "CAT_SHOP_FRONTS_ENHANCEMENT", catName: "Ground Floor Shop Fronts", subId: "SUB_SHUTTERS_GATES_COMMERCIAL", type: "Secondary", desc: "3 Commercial roll-up shutters", cost: 120000 },
+      { catId: "CAT_OFFICE_PARTITION_ENHANCEMENT", catName: "Office Glass Partition", subId: "SUB_BLACK_ALUMINUM_GLASS_FRAME", type: "Secondary", desc: "SF Office black aluminum glass", cost: 35000 }
+    ];
+
+    const initialExpenses = [
+      { id: "TXN-1", date: "2026-11-20", catId: "CAT_CIVIL_STRUCTURE", subId: "SUB_CEMENT", desc: "Initial dispatch of 500 cement bags", amount: 200000, fund: "Home_Loan", author: "Kiran" },
+      { id: "TXN-2", date: "2026-11-25", catId: "CAT_CIVIL_STRUCTURE", subId: "SUB_STEEL_FE550", desc: "First steel shipment for pillars", amount: 450000, fund: "Home_Loan", author: "Kiran" },
+      { id: "TXN-3", date: "2026-11-28", catId: "CAT_CIVIL_STRUCTURE", subId: "SUB_CIVIL_LABOUR_EXCAV_FOOTING", desc: "Contractor excavation advance", amount: 150000, fund: "Personal_Funds", author: "Dad" },
+      { id: "TXN-4", date: "2026-12-02", catId: "CAT_PROFILE_LIGHTING_ENHANCEMENT", subId: "SUB_LED_STRIPS_TRACKS_DRIVERS", desc: "Sample profile tracks", amount: 45000, fund: "Personal_Funds", author: "Kiran" },
+      { id: "TXN-5", date: "2026-12-05", catId: "CAT_OFFICE_PARTITION_ENHANCEMENT", subId: "SUB_BLACK_ALUMINUM_GLASS_FRAME", desc: "Advance for office glass frame", amount: 15000, fund: "Personal_Funds", author: "Dad" }
+    ];
+
+    let expenses = [];
+
+    // 2. INITIALIZATION
+    window.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("qe-date").value = new Date().toISOString().split("T")[0];
+      loadState();
+      populateCategoryDropdown();
+      renderAll();
+      renderLoanAmortization();
+    });
+
+    function loadState() {
+      const saved = localStorage.getItem("kt_trial_expenses");
+      expenses = saved ? JSON.parse(saved) : [...initialExpenses];
+    }
+
+    function saveState() {
+      localStorage.setItem("kt_trial_expenses", JSON.stringify(expenses));
+    }
+
+    function resetTrialData() {
+      if (confirm("Reset data to default starting state?")) {
+        expenses = [...initialExpenses];
+        saveState();
+        renderAll();
+      }
+    }
+
+    // 3. UI RENDERING
+    function formatINR(val) {
+      return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(val);
+    }
+
+    function renderAll() {
+      saveState();
+
+      // Totals
+      const totalEst = baselineEstimates.reduce((sum, item) => sum + item.cost, 0);
+      const totalSpent = expenses.reduce((sum, item) => sum + item.amount, 0);
+      const cushion = totalEst - totalSpent;
+      const spentPct = ((totalSpent / totalEst) * 100).toFixed(1);
+
+      document.getElementById("kpi-est-budget").innerText = formatINR(totalEst);
+      document.getElementById("kpi-sft-rate").innerText = `${formatINR(totalEst / 4884)} / SFT`;
+      document.getElementById("kpi-spent").innerText = formatINR(totalSpent);
+      document.getElementById("kpi-spent-pct").innerText = `${spentPct}% of budget spent`;
+      document.getElementById("kpi-cushion").innerText = formatINR(cushion);
+
+      const cushionCard = document.getElementById("card-cushion");
+      if (cushion >= 0) {
+        cushionCard.style.borderTopColor = "var(--brand-accent-green)";
+        document.getElementById("kpi-cushion-sub").innerText = "Under budget cushion";
+        document.getElementById("kpi-cushion-sub").style.color = "var(--brand-accent-green)";
+      } else {
+        cushionCard.style.borderTopColor = "#ef4444";
+        document.getElementById("kpi-cushion-sub").innerText = "Budget exceeded";
+        document.getElementById("kpi-cushion-sub").style.color = "#ef4444";
+      }
+
+      // Render Health Table
+      const categoriesMap = {};
+      baselineEstimates.forEach(e => {
+        if (!categoriesMap[e.catId]) {
+          categoriesMap[e.catId] = { name: e.catName, type: e.type, est: 0, spent: 0 };
+        }
+        categoriesMap[e.catId].est += e.cost;
+      });
+
+      expenses.forEach(x => {
+        if (categoriesMap[x.catId]) {
+          categoriesMap[x.catId].spent += x.amount;
+        }
+      });
+
+      const tbodyHealth = document.getElementById("tbody-health");
+      tbodyHealth.innerHTML = "";
+      Object.keys(categoriesMap).forEach(catId => {
+        const item = categoriesMap[catId];
+        const isOver = item.spent > item.est;
+        const statusBadge = item.spent === 0
+          ? '<span class="badge badge-warning">Not Started</span>'
+          : isOver
+            ? '<span class="badge badge-danger">Over Budget</span>'
+            : '<span class="badge badge-success">Healthy</span>';
+
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><code>${catId}</code></td>
+          <td><strong>${item.name}</strong></td>
+          <td><span class="badge ${item.type === 'Primary' ? 'badge-primary' : 'badge-warning'}">${item.type}</span></td>
+          <td class="text-right">${formatINR(item.est)}</td>
+          <td class="text-right" style="font-weight:700; color:${isOver ? '#ef4444' : 'var(--brand-accent-green)'};">${formatINR(item.spent)}</td>
+          <td class="text-center">${statusBadge}</td>
+        `;
+        tbodyHealth.appendChild(tr);
+      });
+
+      // Render Detailed Estimates Table
+      const tbodyEst = document.getElementById("tbody-estimates");
+      tbodyEst.innerHTML = "";
+      baselineEstimates.forEach(e => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><code>${e.catId}</code></td>
+          <td><code>${e.subId}</code></td>
+          <td><span class="badge ${e.type === 'Primary' ? 'badge-primary' : 'badge-warning'}">${e.type}</span></td>
+          <td>${e.desc}</td>
+          <td class="text-right" style="font-weight:600;">${formatINR(e.cost)}</td>
+        `;
+        tbodyEst.appendChild(tr);
+      });
+
+      // Render Expense Log Table
+      const tbodyExp = document.getElementById("tbody-expenses");
+      tbodyExp.innerHTML = "";
+      [...expenses].reverse().forEach(x => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${x.date}</td>
+          <td><code>${x.catId}</code></td>
+          <td><code>${x.subId}</code></td>
+          <td>${x.desc}</td>
+          <td>${x.fund}</td>
+          <td><strong>${x.author}</strong></td>
+          <td class="text-right" style="font-weight:700; color:var(--brand-accent-green);">${formatINR(x.amount)}</td>
+          <td class="text-center">
+            <button class="btn btn-secondary" style="padding: 2px 6px; font-size: 0.75rem; color: #ef4444;" onclick="deleteExpense('${x.id}')">&times;</button>
+          </td>
+        `;
+        tbodyExp.appendChild(tr);
+      });
+    }
+
+    // 4. DROPDOWN MAPPING
+    function populateCategoryDropdown() {
+      const select = document.getElementById("qe-category");
+      select.innerHTML = "";
+      const seen = new Set();
+      baselineEstimates.forEach(e => {
+        if (!seen.has(e.catId)) {
+          seen.add(e.catId);
+          select.insertAdjacentHTML("beforeend", `<option value="${e.catId}">${e.catName}</option>`);
+        }
+      });
+      updateSubcategories();
+    }
+
+    function updateSubcategories() {
+      const catId = document.getElementById("qe-category").value;
+      const subSelect = document.getElementById("qe-subcategory");
+      subSelect.innerHTML = "";
+      const subs = baselineEstimates.filter(e => e.catId === catId);
+      subs.forEach(s => {
+        subSelect.insertAdjacentHTML("beforeend", `<option value="${s.subId}">${s.subId}</option>`);
+      });
+    }
+
+    // 5. TRANSACTIONS
+    function handleQuickEntry(e) {
+      e.preventDefault();
+      const newEntry = {
+        id: "TXN-" + Date.now(),
+        date: document.getElementById("qe-date").value,
+        catId: document.getElementById("qe-category").value,
+        subId: document.getElementById("qe-subcategory").value,
+        desc: document.getElementById("qe-desc").value,
+        amount: Number(document.getElementById("qe-amount").value),
+        fund: document.getElementById("qe-fund").value,
+        author: document.getElementById("qe-author").value
+      };
+      expenses.push(newEntry);
+      document.getElementById("qe-desc").value = "";
+      document.getElementById("qe-amount").value = "";
+      renderAll();
+      showTab("tab-health");
+    }
+
+    function deleteExpense(id) {
+      if (confirm("Remove this transaction?")) {
+        expenses = expenses.filter(x => x.id !== id);
+        renderAll();
+      }
+    }
+
+    // 6. LOAN AMORTIZATION SCHEDULE
+    function renderLoanAmortization() {
+      const principal = 5000000;
+      const rate = 0.085;
+      const tenure = 20;
+      const monthlyRate = rate / 12;
+      const nMonths = tenure * 12;
+      const emi = (principal * monthlyRate * Math.pow(1 + monthlyRate, nMonths)) / (Math.pow(1 + monthlyRate, nMonths) - 1);
+
+      document.getElementById("loan-emi-val").innerText = formatINR(emi) + " / mo";
+
+      const tbody = document.getElementById("tbody-loan");
+      tbody.innerHTML = "";
+      let balance = principal;
+
+      for (let y = 1; y <= tenure; y++) {
+        let yInterest = 0;
+        let yPrincipal = 0;
+        const openBal = balance;
+
+        for (let m = 1; m <= 12; m++) {
+          const interest = balance * monthlyRate;
+          const princ = emi - interest;
+          yInterest += interest;
+          yPrincipal += princ;
+          balance -= princ;
+        }
+
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>Year ${y}</td>
+          <td class="text-right">${formatINR(openBal)}</td>
+          <td class="text-right">${formatINR(emi * 12)}</td>
+          <td class="text-right" style="color:var(--brand-accent-green);">${formatINR(yPrincipal)}</td>
+          <td class="text-right" style="color:var(--brand-primary);">${formatINR(yInterest)}</td>
+          <td class="text-right">${formatINR(Math.max(0, balance))}</td>
+        `;
+        tbody.appendChild(tr);
+      }
+    }
+
+    // 7. TAB SWITCHING
+    function showTab(tabId) {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+      event.target.classList.add("active");
+      document.getElementById(tabId).classList.add("active");
+    }
+
+    // 8. CSV EXPORT FOR GOOGLE SHEETS
+    function exportToCSV() {
+      let csv = "data:text/csv;charset=utf-8,";
+      csv += "Transaction_ID,Date,Category_ID,Subcategory_ID,Description,Amount_INR,Fund_Source,Logged_By\n";
+      expenses.forEach(x => {
+        csv += `"${x.id}","${x.date}","${x.catId}","${x.subId}","${x.desc.replace(/"/g, '""')}",${x.amount},"${x.fund}","${x.author}"\n`;
+      });
+      const encoded = encodeURI(csv);
+      const link = document.createElement("a");
+      link.setAttribute("href", encoded);
+      link.setAttribute("download", `G2_Construction_Expense_Log_${new Date().toISOString().split("T")[0]}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+  </script>
+</body>
+</html>
