@@ -125,6 +125,19 @@
           </div>
 
           <div id="qeBudgetPreview" class="budget-preview"></div>
+          <div id="qeQtyGroup" style="display:none;">
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="qeQuantity">Quantity</label>
+                  <input type="number" id="qeQuantity" class="form-control" step="0.01" min="0.01" inputmode="decimal" placeholder="0" />
+                </div>
+                <div class="form-group">
+                  <label for="qeUnit">Unit</label>
+                  <input type="text" id="qeUnit" class="form-control" readonly />
+                </div>
+              </div>
+              <div id="qeRateLine" class="budget-preview" style="display:block;"></div>
+          </div>
 
           <div class="form-group">
             <label for="qeDesc">Vendor / Description</label>
@@ -156,10 +169,12 @@
         <div class="tabs" role="tablist">
           <button type="button" class="tab-btn active" data-tab="health-tab">&#128200; Budget Health</button>
           <button type="button" class="tab-btn" data-tab="estimates-tab">&#128221; Estimates</button>
+          <button type="button" class="tab-btn" data-tab="materials-tab">&#129521; Materials</button>
           <button type="button" class="tab-btn" data-tab="expenses-tab">&#129534; Expense Log <span class="tab-count" id="expTabCount">0</span></button>
           <button type="button" class="tab-btn" data-tab="funds-tab">&#127974; Funds</button>
           <button type="button" class="tab-btn" data-tab="analytics-tab">&#128202; Analytics</button>
           <button type="button" class="tab-btn" data-tab="insights-tab">&#128161; Insights</button>
+          <button type="button" class="tab-btn" data-tab="manage-tab">&#9881; Manage</button>
         </div>
 
         <!-- Tab 1: Budget Health -->
@@ -186,12 +201,13 @@
             <table class="responsive-table">
               <thead>
                 <tr>
-                  <th>Category</th>
+                  <th>Item</th>
                   <th>Tier</th>
+                  <th>Estimate Basis</th>
                   <th class="text-right">Estimated</th>
                   <th class="text-right">Actual</th>
+                  <th class="text-right">Forecast</th>
                   <th class="text-right">Variance</th>
-                  <th>Utilization</th>
                   <th>Status</th>
                 </tr>
               </thead>
@@ -231,6 +247,83 @@
             </table>
           </div>
         </div>
+
+        <!-- Materials -->
+      <div id="materials-tab" class="tab-content">
+        <div id="matStatsGrid" class="trend-stats-grid"></div>
+
+        <div class="filter-bar">
+          <select id="matCatFilter" class="form-control">
+            <option value="">All Categories</option>
+          </select>
+          <input type="text" id="matSearch" class="form-control" placeholder="Search material..." />
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-card-header">
+            <div>
+              <h3 class="chart-title">Spend by Material</h3>
+              <p class="chart-subtitle">How much has been spent on each material, ranked</p>
+            </div>
+          </div>
+          <div id="matSpendChart" class="chart-canvas"></div>
+        </div>
+
+        <div class="charts-two-col">
+          <div class="chart-card">
+            <div class="chart-card-header">
+              <div>
+                <h3 class="chart-title">Spend by Category</h3>
+                <p class="chart-subtitle">Material spend per category</p>
+              </div>
+            </div>
+            <div id="matCategoryChart" class="chart-canvas"></div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-card-header">
+              <div>
+                <h3 class="chart-title">Planned vs Purchased Quantity</h3>
+                <p class="chart-subtitle">Percentage of planned quantity bought</p>
+              </div>
+            </div>
+            <div id="matQtyChart" class="chart-canvas"></div>
+          </div>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-card-header">
+            <div>
+              <h3 class="chart-title">Rate Trend</h3>
+              <p class="chart-subtitle">Rate per unit over time for the selected material</p>
+            </div>
+            <select id="matTrendSelect" class="form-control" style="max-width:260px;"></select>
+          </div>
+          <div id="matRateChart" class="chart-canvas"></div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="responsive-table">
+            <thead>
+              <tr>
+                <th>Material</th>
+                <th>Category</th>
+                <th>Unit</th>
+                <th class="text-right">Est. Qty</th>
+                <th class="text-right">Purchased</th>
+                <th>% of Plan</th>
+                <th class="text-right">Planned Rate</th>
+                <th class="text-right">Avg Rate</th>
+                <th class="text-right">Last Rate</th>
+                <th class="text-right">Est. Cost</th>
+                <th class="text-right">Actual Cost</th>
+                <th class="text-right">Share</th>
+              </tr>
+            </thead>
+            <tbody id="matTableBody"></tbody>
+            <tfoot id="matTableFoot"></tfoot>
+          </table>
+        </div>
+      </div>
 
         <!-- Tab 3: Expense Log -->
         <div id="expenses-tab" class="tab-content">
@@ -455,6 +548,66 @@
             <div id="confidenceBreakdownCard"></div>
           </div>
         </div>
+
+        <!-- Manage (admin PIN, add-only) -->
+        <div id="manage-tab" class="tab-content">
+          <div id="manageLocked" class="manage-lock">
+            <h3 class="section-title">Admin access</h3>
+            <p class="section-note" style="margin:0.3rem 0 0.8rem;">Enter the admin PIN to add items. The PIN is set in Project_Config.</p>
+            <div class="manage-pin-row">
+              <input type="password" id="adminPinInput" class="form-control" placeholder="Admin PIN" inputmode="numeric" autocomplete="off" />
+              <button type="button" id="adminPinBtn" class="btn btn-primary">Unlock</button>
+            </div>
+          </div>
+
+          <div id="manageUnlocked" style="display:none;">
+            <div class="section-head" style="margin-top:0;">
+              <h3 class="section-title">Add item to a category</h3>
+              <button type="button" id="adminLockBtn" class="btn btn-outline btn-sm">Lock</button>
+            </div>
+            <p class="section-note" style="margin-bottom:0.8rem;">Categories are fixed. Names cannot be renamed later. To change an existing item, edit the Google Sheet.</p>
+
+            <form id="addItemForm" class="manage-form">
+              <div class="form-group">
+                <label for="miCategory">Category</label>
+                <select id="miCategory" class="form-control" required></select>
+              </div>
+              <div class="form-group">
+                <label for="miName">Item / Material name</label>
+                <input type="text" id="miName" class="form-control" placeholder="e.g., Red Bricks" required />
+              </div>
+              <div class="form-group">
+                <label for="miTier">Tier</label>
+                <select id="miTier" class="form-control">
+                  <option value="Primary">Primary (Mandatory)</option>
+                  <option value="Secondary">Secondary (Enhancement)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="miUnit">Unit (blank for labour or fees)</label>
+                <select id="miUnit" class="form-control"></select>
+              </div>
+              <div class="form-group">
+                <label for="miQty">Est. Quantity</label>
+                <input type="number" id="miQty" class="form-control" step="0.01" min="0" inputmode="decimal" />
+              </div>
+              <div class="form-group">
+                <label for="miRate">Est. Rate per unit</label>
+                <input type="number" id="miRate" class="form-control" step="0.01" min="0" inputmode="decimal" />
+              </div>
+              <div class="form-group">
+                <label for="miAmount">Manual estimate (used when no Qty and Rate)</label>
+                <input type="number" id="miAmount" class="form-control" step="0.01" min="0" inputmode="decimal" />
+              </div>
+              <div class="form-group">
+                <label for="miDesc">Description</label>
+                <input type="text" id="miDesc" class="form-control" />
+              </div>
+              <div id="miCalc" class="budget-preview manage-calc"></div>
+              <button type="submit" id="miSubmitBtn" class="btn btn-primary">Add Item</button>
+            </form>
+          </div>
+        </div>
       </section>
     </div>
   </main>
@@ -483,6 +636,18 @@
         <div class="form-group">
           <label for="editSubcategory">Subcategory / Item</label>
           <select id="editSubcategory" class="form-control" required></select>
+        </div>
+        <div id="editQtyGroup" style="display:none;">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="editQuantity">Quantity</label>
+              <input type="number" id="editQuantity" class="form-control" step="0.01" min="0.01" inputmode="decimal" />
+            </div>
+            <div class="form-group">
+              <label for="editUnit">Unit</label>
+              <input type="text" id="editUnit" class="form-control" readonly />
+            </div>
+          </div>
         </div>
         <div class="form-group">
           <label for="editDesc">Description</label>
@@ -518,6 +683,8 @@
   <script src="js/ui-utils.js"></script>
   <script src="js/ui-forms.js"></script>
   <script src="js/ui-tabs.js"></script>
+  <script src="js/ui-materials.js"></script>
+  <script src="js/ui-manage.js"></script>
   <script src="js/ui-insights.js"></script>
   <script src="js/app.js"></script>
 </body>

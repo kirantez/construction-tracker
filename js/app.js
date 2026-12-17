@@ -8,10 +8,13 @@
     funds: [],
     expenses: []
   };
+  window.__trackerState = state; // lets ui-forms.js reach state
 
   var $ = function (id) { return document.getElementById(id); };
   var Tabs = function () { return window.TrackerUITabs; };
   var Forms = function () { return window.TrackerUIForms; };
+  var Materials = function () { return window.TrackerUIMaterials; };
+  var Manage = function () { return window.TrackerUIManage; };
 
   document.addEventListener("DOMContentLoaded", function () {
     Forms().setDefaultQuickEntryDate();
@@ -19,6 +22,7 @@
     window.TrackerCharts.initTooltips();
     window.TrackerUIUtils.initTheme(function () { renderAllViews(); });
     bindEvents();
+    Manage().init(state, runMutation);
 
     // Instant paint from cache, then background sync
     var cached = window.TrackerUIUtils.loadCachedState();
@@ -31,6 +35,10 @@
 
   function rerenderEstimates() { Tabs().renderEstimatesTab(state); }
   function rerenderLog() { Tabs().renderExpenseLog(state); }
+  function rerenderMaterials() {
+    var analytics = window.TrackerAnalytics.computeAnalytics(state);
+    Materials().render(state, analytics, window.TrackerAnalytics.computeMaterials(state, analytics));
+  }
 
   function bindEvents() {
     $("refreshBtn").addEventListener("click", function () { syncData(true); });
@@ -60,8 +68,12 @@
       Forms().populateSubcategorySelect(state, "qeCategory", "qeSubcategory");
       Forms().updateBudgetPreview(state);
     });
-    $("qeSubcategory").addEventListener("change", function () { Forms().updateBudgetPreview(state); });
+    $("qeSubcategory").addEventListener("change", function () {
+      Forms().syncQtyGroup(state, "qe");
+      Forms().updateBudgetPreview(state);
+    });
     $("qeAmount").addEventListener("input", function () { Forms().updateBudgetPreview(state); });
+    $("qeQuantity").addEventListener("input", function () { Forms().updateRateLine(state); });
     $("qeLoggedBy").addEventListener("change", function (e) {
       if (e.target.value) localStorage.setItem(window.APP_CONFIG.STORAGE_KEYS.PREFERRED_USER, e.target.value);
     });
@@ -83,6 +95,11 @@
       Tabs().toggleEstimateGroup(row.getAttribute("data-group"));
       rerenderEstimates();
     });
+
+    // Materials tab
+    $("matCatFilter").addEventListener("change", rerenderMaterials);
+    $("matSearch").addEventListener("input", rerenderMaterials);
+    $("matTrendSelect").addEventListener("change", rerenderMaterials);
 
     // Expense log filters
     $("expSearch").addEventListener("input", rerenderLog);
@@ -108,6 +125,10 @@
     // Edit modal
     $("editCategory").addEventListener("change", function () {
       Forms().populateSubcategorySelect(state, "editCategory", "editSubcategory");
+      Forms().syncQtyGroup(state, "edit");
+    });
+    $("editSubcategory").addEventListener("change", function () {
+      Forms().syncQtyGroup(state, "edit");
     });
     $("editExpenseForm").addEventListener("submit", function (e) { Forms().handleEditSubmit(e, runMutation); });
     $("editCloseBtn").addEventListener("click", Forms().closeEditModal);
@@ -141,6 +162,7 @@
 
   function applyBackendState(data, persist) {
     state.config = Object.assign({}, window.APP_CONFIG.DEFAULT_PROJECT_CONFIG, data.config || {});
+    if (!Array.isArray(state.config.units)) state.config.units = [];
     state.estimates = Array.isArray(data.estimates) ? data.estimates : [];
     state.funds = Array.isArray(data.funds) ? data.funds : [];
     state.expenses = Array.isArray(data.expenses) ? data.expenses : [];
@@ -158,14 +180,18 @@
   function renderAllViews() {
     var analytics = window.TrackerAnalytics.computeAnalytics(state);
     var trends = window.TrackerAnalytics.computeTrends(state, analytics);
+    var materials = window.TrackerAnalytics.computeMaterials(state, analytics);
 
     window.TrackerUIUtils.renderKpis(analytics, state.config, trends);
     Tabs().renderHealthTab(state, analytics);
     Tabs().renderEstimatesTab(state, analytics);
+    Materials().render(state, analytics, materials);
     Tabs().renderExpenseLog(state);
     Tabs().renderFundsTab(state, analytics, trends);
     Tabs().renderAnalyticsTab(state, analytics, trends);
-    window.TrackerUIInsights.render(state, analytics, trends);
+    window.TrackerUIInsights.render(state, analytics, trends, materials);
+    Manage().refresh(state);
+    Forms().syncQtyGroup(state, "qe");
     Forms().updateBudgetPreview(state);
   }
 

@@ -2,7 +2,7 @@
  * Insights Tab Renderer (numbers and graphs only)
  */
 window.TrackerUIInsights = (function () {
-  function render(state, analytics, trends) {
+  function render(state, analytics, trends, materials) {
     var U = window.TrackerUIUtils;
     var C = window.TrackerCharts;
     var fmt = function (v) { return U.formatCurrency(v, state.config); };
@@ -29,6 +29,9 @@ window.TrackerUIInsights = (function () {
       stat("Categories Over / Near", s.overCount + " / " + s.nearCount,
         "of " + s.budgetedCategoryCount + " budgeted") +
       stat("Unplanned Share", unplannedPct.toFixed(1) + "%", fmt(analytics.unplannedSpent)) +
+      stat("Material Spend Share",
+        materials ? materials.summary.materialSharePct.toFixed(1) + "%" : "-",
+        materials ? fmt(materials.summary.materialSpend) : "") +
       stat("Avg Days Between Payments", s.avgGapDays || "-", s.weekCount + " active week" + (s.weekCount === 1 ? "" : "s")) +
       stat("Largest Weekly Spike", s.peakWeek ? fmt(s.peakWeek.spend) : "-",
         s.peakWeek ? "Week of " + s.peakWeek.label : "No spend");

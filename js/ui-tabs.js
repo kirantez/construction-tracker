@@ -1,5 +1,5 @@
 /**
- * Tab View Renderers (Tabs 1 through 5)
+ * Tab View Renderers (Health, Estimates, Expense Log, Funds, Analytics)
  */
 window.TrackerUITabs = (function () {
   var collapsed = {};
@@ -34,7 +34,6 @@ window.TrackerUITabs = (function () {
     }
     document.getElementById("tierSummaryGrid").innerHTML = html;
 
-    // Needs Attention
     var rows = analytics.categories.map(function (c) {
       return { c: c, s: window.TrackerAnalytics.getBudgetStatus(c.estimated, c.actual, warnPct) };
     });
@@ -49,7 +48,6 @@ window.TrackerUITabs = (function () {
           fmt(r.c.actual) + " of " + fmt(r.c.estimated) + " (" + r.c.pct.toFixed(0) + "%)</div></div>";
       }).join("");
 
-    // Category table
     var tbody = document.getElementById("healthTableBody");
     var shown = rows.filter(function (r) { return !healthStatusFilter || r.s.label === healthStatusFilter; });
     if (!shown.length) {
@@ -72,7 +70,7 @@ window.TrackerUITabs = (function () {
     }).join("");
   }
 
-  /* ---------- Tab 2: Estimates (grouped) ---------- */
+  /* ---------- Tab 2: Estimates (grouped, with Qty x Rate basis) ---------- */
   function toggleEstimateGroup(cat) { collapsed[cat] = !collapsed[cat]; }
   function toggleAllGroups(state) {
     var cats = {};
@@ -99,7 +97,7 @@ window.TrackerUITabs = (function () {
     });
     var tbody = document.getElementById("estimatesTableBody");
     if (!filtered.length) {
-      tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">No matching items.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted">No matching items.</td></tr>';
       return;
     }
 
@@ -121,9 +119,15 @@ window.TrackerUITabs = (function () {
         var label = actual === 0 && e > 0 ? "NOT STARTED" : s.label;
         var badge = actual === 0 && e > 0 ? "badge-muted" : s.badgeClass;
         var v = e - actual;
+
+        var basis = item.usesQtyRate
+          ? '<span class="calc-chip">' + Number(item.estQuantity).toLocaleString() + " " + U().escapeHtml(item.unit) + " &times; " + fmt(item.estRate) + "</span>"
+          : '<span class="calc-chip manual">Manual</span>';
+
         return '<tr class="item-row' + (collapsed[cat] ? " hidden" : "") + '" data-group="' + U().escapeHtml(cat) + '">' +
           '<td data-label="Item">' + U().escapeHtml(item.subcategory) + (item.description ? '<div class="sub-label">' + U().escapeHtml(item.description) + "</div>" : "") + "</td>" +
           '<td data-label="Tier">' + U().renderTierBadge(item.tier) + "</td>" +
+          '<td data-label="Basis">' + basis + "</td>" +
           '<td data-label="Estimated" class="text-right">' + fmt(e) + "</td>" +
           '<td data-label="Actual" class="text-right">' + fmt(actual) + "</td>" +
           '<td data-label="Forecast" class="text-right">' + fmt(forecast) + "</td>" +
@@ -132,7 +136,7 @@ window.TrackerUITabs = (function () {
       }).join("");
 
       html += '<tr class="group-row' + (collapsed[cat] ? " collapsed" : "") + '" data-group="' + U().escapeHtml(cat) + '">' +
-        '<td colspan="2"><span class="caret">&#9662;</span><span class="cat-dot" style="background:' + colorFor(gi) + ';"></span>' + U().escapeHtml(cat) + " (" + groups[cat].length + ")</td>" +
+        '<td colspan="3"><span class="caret">&#9662;</span><span class="cat-dot" style="background:' + colorFor(gi) + ';"></span>' + U().escapeHtml(cat) + " (" + groups[cat].length + ")</td>" +
         '<td class="text-right">' + fmt(est) + '</td><td class="text-right">' + fmt(act) + '</td><td class="text-right">' + fmt(fc) +
         '</td><td class="text-right">' + fmt(est - act) + "</td><td></td></tr>" + itemsHtml;
     });
@@ -179,9 +183,17 @@ window.TrackerUITabs = (function () {
         ? '<button type="button" class="btn btn-success-outline btn-sm" data-action="restore" data-txn-id="' + id + '">Restore</button>'
         : '<button type="button" class="btn btn-outline btn-sm" data-action="edit" data-txn-id="' + id + '">Edit</button> ' +
           '<button type="button" class="btn btn-danger-outline btn-sm" data-action="void" data-txn-id="' + id + '">Void</button>';
+
+      var qtyLine = "";
+      if (x.quantity > 0) {
+        var rate = (Number(x.amount) || 0) / x.quantity;
+        qtyLine = '<div class="sub-label">' + Number(x.quantity).toLocaleString() + " " + U().escapeHtml(x.unit || "") +
+          " @ " + fmt(rate) + "</div>";
+      }
+
       return "<tr" + (v ? ' class="row-void"' : "") + ">" +
         '<td data-label="Date" class="nowrap">' + U().escapeHtml(x.date) + "</td>" +
-        '<td data-label="Category"><strong>' + U().escapeHtml(x.category) + '</strong><div class="sub-label">' + U().escapeHtml(x.subcategory) + "</div></td>" +
+        '<td data-label="Category"><strong>' + U().escapeHtml(x.category) + '</strong><div class="sub-label">' + U().escapeHtml(x.subcategory) + "</div>" + qtyLine + "</td>" +
         '<td data-label="Description">' + U().escapeHtml(x.description) + "</td>" +
         '<td data-label="Amount" class="text-right fw-600 nowrap">' + fmt(x.amount) + "</td>" +
         '<td data-label="Fund">' + U().escapeHtml(x.fundSource) + "</td>" +

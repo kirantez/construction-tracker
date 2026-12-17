@@ -489,3 +489,35 @@ tr.item-row.hidden { display: none; }
   tr.group-row { background: var(--accent-soft); }
   tr.group-row td { display: block; text-align: left; }
 }
+
+/* Materials & Manage */
+.manage-lock {
+  max-width: 420px; margin: 1.5rem auto; padding: 1.2rem;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2);
+}
+.manage-pin-row { display: flex; gap: 0.6rem; }
+.manage-form {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.2rem 0.9rem; max-width: 900px;
+}
+.manage-calc { grid-column: 1 / -1; }
+.manage-form .btn { grid-column: 1 / -1; justify-self: start; }
+
+.calc-chip {
+  display: inline-block; padding: 0.15rem 0.5rem; border-radius: 8px;
+  background: var(--accent-soft); border: 1px solid var(--accent-soft-border);
+  color: var(--accent-soft-text); font-size: 0.74rem; font-weight: 600; white-space: nowrap;
+}
+.calc-chip.manual { background: var(--void-bg); border-color: var(--border); color: var(--void-text); }
+
+#matTrendSelect { width: 100%; }
+.rate-up { color: var(--danger-text); font-weight: 600; }
+.rate-down { color: var(--success-text); font-weight: 600; }
+
+@media (max-width: 640px) {
+  .manage-pin-row { flex-direction: column; }
+  .responsive-table td[data-label]::before {
+    content: attr(data-label); font-size: 0.7rem; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-2); text-align: left;
+  }
+}

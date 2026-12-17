@@ -289,12 +289,107 @@ window.TrackerCharts = (function () {
     el.innerHTML = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Unplanned spend">' + svg + "</svg>";
   }
 
+    /* ---------- Materials: spend ranked by material ---------- */
+  function renderMaterialSpendChart(el, rows, fmt, cfg) {
+    if (!el) return;
+    if (!rows || !rows.length) { empty(el, "No material spend yet. Log expenses against material items."); return; }
+    var rowH = 32, W = 760, pad = { t: 8, r: 150, b: 8, l: 170 };
+    var H = pad.t + pad.b + rows.length * rowH, pw = W - pad.l - pad.r;
+    var max = Math.max.apply(null, rows.map(function (r) { return r.cost; }).concat([1])), svg = "";
+    rows.forEach(function (r, i) {
+      var y = pad.t + i * rowH, w = Math.max(3, (r.cost / max) * pw);
+      var tip = "<strong>" + r.material + "</strong> (" + r.category + ")<br>Spent: " + fmt(r.cost) +
+        " (" + r.sharePct.toFixed(1) + "% of total)<br>Estimate: " + fmt(r.estCost) +
+        (r.qty > 0 ? "<br>Qty: " + r.qty.toLocaleString() + " " + r.unit + "<br>Avg rate: " + fmt(r.avgRate) : "");
+      svg += '<g class="svg-interactive" data-tip="' + esc(tip) + '">' +
+        '<text x="' + (pad.l - 10) + '" y="' + (y + 21) + '" text-anchor="end" font-size="11" font-weight="600">' + esc(trunc(r.material, 24)) + "</text>" +
+        '<rect x="' + pad.l + '" y="' + (y + 7) + '" width="' + w.toFixed(1) + '" height="18" rx="5" fill="' + colorFor(i) + '"/>' +
+        '<text x="' + (pad.l + w + 8) + '" y="' + (y + 21) + '" font-size="11" font-weight="700">' +
+        esc(compact(r.cost, cfg)) + " · " + r.sharePct.toFixed(1) + "%</text></g>";
+    });
+    el.innerHTML = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Spend by material">' + svg + "</svg>";
+  }
+
+  /* ---------- Materials: spend by category ---------- */
+  function renderMaterialCategoryChart(el, list, fmt, cfg) {
+    if (!el) return;
+    if (!list || !list.length) { empty(el, "No material spend yet."); return; }
+    var rowH = 32, W = 520, pad = { t: 6, r: 90, b: 6, l: 150 };
+    var H = pad.t + pad.b + list.length * rowH, pw = W - pad.l - pad.r;
+    var max = Math.max.apply(null, list.map(function (c) { return c.cost; })), svg = "";
+    list.forEach(function (c, i) {
+      var y = pad.t + i * rowH, w = Math.max(3, (c.cost / max) * pw);
+      svg += '<g class="svg-interactive" data-tip="' + esc("<strong>" + c.category + "</strong><br>" + fmt(c.cost) + "<br>" + c.count + " materials") + '">' +
+        '<text x="' + (pad.l - 8) + '" y="' + (y + 20) + '" text-anchor="end" font-size="11" font-weight="600">' + esc(trunc(c.category, 22)) + "</text>" +
+        '<rect x="' + pad.l + '" y="' + (y + 6) + '" width="' + w.toFixed(1) + '" height="17" rx="5" fill="' + colorFor(i + 2) + '"/>' +
+        '<text x="' + (pad.l + w + 6) + '" y="' + (y + 20) + '" font-size="10" font-weight="700">' + esc(compact(c.cost, cfg)) + "</text></g>";
+    });
+    el.innerHTML = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Material spend by category">' + svg + "</svg>";
+  }
+
+  /* ---------- Materials: purchased as % of planned quantity ---------- */
+  function renderMaterialQtyChart(el, rows) {
+    if (!el) return;
+    var list = (rows || []).filter(function (r) { return r.estQuantity > 0; })
+      .sort(function (a, b) { return (b.qtyPct || 0) - (a.qtyPct || 0); });
+    if (!list.length) { empty(el, "Enter Est_Quantity on material items to compare with purchases."); return; }
+    var rowH = 32, W = 520, pad = { t: 18, r: 60, b: 6, l: 150 };
+    var H = pad.t + pad.b + list.length * rowH, pw = W - pad.l - pad.r;
+    var max = Math.max(100, Math.max.apply(null, list.map(function (r) { return r.qtyPct || 0; })));
+    var x100 = pad.l + (100 / max) * pw;
+    var svg = '<line x1="' + x100.toFixed(1) + '" y1="' + (pad.t - 8) + '" x2="' + x100.toFixed(1) + '" y2="' + (H - pad.b) + '" stroke="var(--text-2)" stroke-dasharray="4,3"/>' +
+      '<text x="' + x100.toFixed(1) + '" y="8" text-anchor="middle" font-size="10">100% plan</text>';
+    list.forEach(function (r, i) {
+      var y = pad.t + i * rowH, p = r.qtyPct || 0, w = Math.max(p > 0 ? 3 : 0, (p / max) * pw);
+      var tip = "<strong>" + r.material + "</strong><br>Planned: " + r.estQuantity.toLocaleString() + " " + r.unit +
+        "<br>Purchased: " + r.qty.toLocaleString() + " " + r.unit + "<br>" + p.toFixed(1) + "% of plan";
+      svg += '<g class="svg-interactive" data-tip="' + esc(tip) + '">' +
+        '<text x="' + (pad.l - 8) + '" y="' + (y + 20) + '" text-anchor="end" font-size="11" font-weight="600">' + esc(trunc(r.material, 22)) + "</text>" +
+        '<rect x="' + pad.l + '" y="' + (y + 6) + '" width="' + w.toFixed(1) + '" height="17" rx="5" fill="' + (p > 100 ? "#ef4444" : "#3b82f6") + '"/>' +
+        '<text x="' + (pad.l + w + 6) + '" y="' + (y + 20) + '" font-size="10" font-weight="700">' + p.toFixed(0) + "%</text></g>";
+    });
+    el.innerHTML = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Planned vs purchased quantity">' + svg + "</svg>";
+  }
+
+  /* ---------- Materials: rate trend for one material ---------- */
+  function renderMaterialRateChart(el, mat, fmt, cfg) {
+    if (!el) return;
+    if (!mat || mat.purchases.length === 0) { empty(el, "Rate trend appears once purchases with quantity are logged."); return; }
+    var pts = mat.purchases, W = 760, H = 250, pad = { t: 18, r: 24, b: 40, l: 62 };
+    var pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+    var maxY = Math.max.apply(null, pts.map(function (p) { return p.rate; }).concat([mat.plannedRate, 1])) * 1.1;
+    var X = function (i) { return pts.length === 1 ? pad.l + pw / 2 : pad.l + (i / (pts.length - 1)) * pw; };
+    var Y = function (v) { return pad.t + ph - (v / maxY) * ph; };
+    var grid = "";
+    for (var g = 0; g <= 4; g++) {
+      var y = pad.t + ph - (g / 4) * ph;
+      grid += '<line x1="' + pad.l + '" y1="' + y.toFixed(1) + '" x2="' + (W - pad.r) + '" y2="' + y.toFixed(1) + '" stroke="' + GRID + '" stroke-dasharray="3,3"/>' +
+        '<text x="' + (pad.l - 8) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="end" font-size="10">' + esc(compact(maxY * g / 4, cfg)) + "</text>";
+    }
+    var plan = "";
+    if (mat.plannedRate > 0) {
+      var py = Y(mat.plannedRate).toFixed(1);
+      plan = '<line class="svg-interactive" x1="' + pad.l + '" y1="' + py + '" x2="' + (W - pad.r) + '" y2="' + py + '" stroke="#f59e0b" stroke-width="1.8" stroke-dasharray="6,4" data-tip="' + esc("<strong>Planned rate</strong><br>" + fmt(mat.plannedRate) + " / " + mat.unit) + '"/>';
+    }
+    var poly = pts.length > 1 ? '<polyline fill="none" stroke="#3b82f6" stroke-width="2.6" stroke-linejoin="round" points="' + pts.map(function (p, i) { return X(i).toFixed(1) + "," + Y(p.rate).toFixed(1); }).join(" ") + '"/>' : "";
+    var dots = "", labels = "", step = pts.length > 8 ? Math.ceil(pts.length / 7) : 1;
+    pts.forEach(function (p, i) {
+      dots += '<circle class="svg-interactive" cx="' + X(i).toFixed(1) + '" cy="' + Y(p.rate).toFixed(1) + '" r="4.5" fill="#3b82f6" stroke="var(--surface)" stroke-width="2" data-tip="' + esc("<strong>" + p.date + "</strong><br>Rate: " + fmt(p.rate) + " / " + mat.unit + "<br>Qty: " + p.qty.toLocaleString() + " " + mat.unit + "<br>Cost: " + fmt(p.amount)) + '"/>';
+      if (i % step === 0 || i === pts.length - 1) labels += '<text x="' + X(i).toFixed(1) + '" y="' + (H - 14) + '" text-anchor="middle" font-size="10">' + esc(p.date.slice(5)) + "</text>";
+    });
+    el.innerHTML = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Rate trend">' + grid + plan + poly + dots + labels + "</svg>";
+  }
+
   return {
     initTooltips: initTooltips, sparkline: sparkline, miniBar: miniBar, ringGauge: ringGauge,
     renderBudgetForecastChart: renderBudgetForecastChart, renderRunwayTrendChart: renderRunwayTrendChart,
     renderWeeklyChart: renderWeeklyChart, renderTierDonutChart: renderTierDonutChart,
     renderAttributionChart: renderAttributionChart, renderCategoryShareChart: renderCategoryShareChart,
     renderFundDrawdownChart: renderFundDrawdownChart, renderForecastVarianceChart: renderForecastVarianceChart,
+    renderMaterialSpendChart: renderMaterialSpendChart,
+    renderMaterialCategoryChart: renderMaterialCategoryChart,
+    renderMaterialQtyChart: renderMaterialQtyChart,
+    renderMaterialRateChart: renderMaterialRateChart,
     renderUnplannedChart: renderUnplannedChart
   };
 })();

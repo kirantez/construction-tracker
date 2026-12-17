@@ -114,6 +114,8 @@ window.TrackerUIForms = (function () {
       custom.textContent = ensureValue;
       subEl.appendChild(custom);
     }
+
+    if (subSelectId === "qeSubcategory" && window.__trackerState) syncQtyGroup(window.__trackerState, "qe");
   }
 
   function populateExpenseSubFilter(state) {
@@ -137,6 +139,65 @@ window.TrackerUIForms = (function () {
     other.textContent = window.APP_CONFIG.OTHER_SUBCATEGORY;
     subEl.appendChild(other);
     subEl.value = prev;
+  }
+
+    /** Find the estimate item for a category and subcategory. */
+  function findItem(state, cat, sub) {
+    return (state.estimates || []).find(function (i) {
+      return i.category === cat && i.subcategory === sub;
+    });
+  }
+
+  /** Show or hide the Quantity and Unit group for an item, and fill the unit. */
+  function syncQtyGroup(state, prefix) {
+    var cat = document.getElementById(prefix + "Category").value;
+    var sub = document.getElementById(prefix + "Subcategory").value;
+    var item = findItem(state, cat, sub);
+    var group = document.getElementById(prefix + "QtyGroup");
+    var qty = document.getElementById(prefix + "Quantity");
+    var unit = document.getElementById(prefix + "Unit");
+    var has = !!(item && item.unit);
+
+    group.style.display = has ? "block" : "none";
+    qty.required = has;
+    if (has) {
+      unit.value = item.unit;
+    } else {
+      qty.value = "";
+      unit.value = "";
+    }
+    if (prefix === "qe") updateRateLine(state);
+  }
+
+  /** Live line: rate = amount / quantity, compared with the planned rate. */
+  function updateRateLine(state) {
+    var U = window.TrackerUIUtils;
+    var line = document.getElementById("qeRateLine");
+    var cat = document.getElementById("qeCategory").value;
+    var sub = document.getElementById("qeSubcategory").value;
+    var item = findItem(state, cat, sub);
+    var amt = parseFloat(document.getElementById("qeAmount").value) || 0;
+    var qty = parseFloat(document.getElementById("qeQuantity").value) || 0;
+    if (!item || !item.unit) { line.innerHTML = ""; return; }
+
+    var fmt = function (v) { return U.formatCurrency(v, state.config); };
+    var html = "";
+    if (item.usesQtyRate) {
+      html += "Plan: " + item.estQuantity.toLocaleString() + " " + U.escapeHtml(item.unit) + " &times; " +
+        fmt(item.estRate) + " = <strong>" + fmt(item.estimated) + "</strong>";
+    } else if (item.estimated > 0) {
+      html += "Plan: manual estimate <strong>" + fmt(item.estimated) + "</strong>";
+    }
+    if (amt > 0 && qty > 0) {
+      var rate = amt / qty;
+      html += (html ? "<br>" : "") + "This entry: <strong>" + fmt(rate) + " / " + U.escapeHtml(item.unit) + "</strong>";
+      if (item.estRate > 0) {
+        var diff = ((rate - item.estRate) / item.estRate) * 100;
+        html += ' <span class="' + (diff > 0 ? "rate-up" : "rate-down") + '">(' + (diff > 0 ? "+" : "") + diff.toFixed(1) + "% vs plan)</span>";
+      }
+    }
+    line.innerHTML = html;
+    line.style.display = html ? "block" : "none";
   }
 
   /* ---------- Budget preview ---------- */
@@ -175,6 +236,7 @@ window.TrackerUIForms = (function () {
 
     previewEl.innerHTML = html;
     previewEl.style.display = "block";
+    updateRateLine(state);
   }
 
   /* ---------- Mutations ---------- */
@@ -188,6 +250,8 @@ window.TrackerUIForms = (function () {
       description: document.getElementById("qeDesc").value.trim(),
       amount: parseFloat(document.getElementById("qeAmount").value),
       fundSource: document.getElementById("qeFund").value,
+      quantity: document.getElementById("qeQuantity").value === "" ? "" : parseFloat(document.getElementById("qeQuantity").value),
+      unit: document.getElementById("qeUnit").value,
       loggedBy: document.getElementById("qeLoggedBy").value
     };
 
@@ -196,6 +260,7 @@ window.TrackerUIForms = (function () {
     }, function (updatedState) {
       document.getElementById("qeDesc").value = "";
       document.getElementById("qeAmount").value = "";
+      document.getElementById("qeQuantity").value = "";
       setDefaultQuickEntryDate();
       document.getElementById("qeLoggedBy").value = payload.loggedBy;
       updateBudgetPreview(updatedState);
@@ -222,6 +287,8 @@ window.TrackerUIForms = (function () {
 
     populateSubcategorySelect(state, "editCategory", "editSubcategory", txn.subcategory);
     document.getElementById("editSubcategory").value = txn.subcategory;
+    syncQtyGroup(state, "edit");
+    if (txn.quantity) document.getElementById("editQuantity").value = txn.quantity;
     document.getElementById("editDesc").value = txn.description;
     document.getElementById("editAmount").value = txn.amount;
     document.getElementById("editFund").value = txn.fundSource;
@@ -245,6 +312,8 @@ window.TrackerUIForms = (function () {
       description: document.getElementById("editDesc").value.trim(),
       amount: parseFloat(document.getElementById("editAmount").value),
       fundSource: document.getElementById("editFund").value,
+      quantity: document.getElementById("editQuantity").value === "" ? "" : parseFloat(document.getElementById("editQuantity").value),
+      unit: document.getElementById("editUnit").value,
       loggedBy: document.getElementById("editLoggedBy").value
     };
 
@@ -287,6 +356,8 @@ window.TrackerUIForms = (function () {
     closeEditModal: closeEditModal,
     handleEditSubmit: handleEditSubmit,
     handleVoidExpense: handleVoidExpense,
+    syncQtyGroup: syncQtyGroup,
+    updateRateLine: updateRateLine,
     handleRestoreExpense: handleRestoreExpense
   };
 })();

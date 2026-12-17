@@ -13,7 +13,8 @@ window.APP_CONFIG = {
   STORAGE_KEYS: {
     PREFERRED_USER: "construction_tracker_preferred_user",
     STATE_CACHE: "construction_tracker_state_cache_v1",
-    THEME: "construction_tracker_theme"
+    THEME: "construction_tracker_theme",
+    ADMIN_PIN: "construction_tracker_admin_pin"
   },
 
   // Palette used for category dots and chart series (works in light and dark)
@@ -32,6 +33,7 @@ window.APP_CONFIG = {
     areaUnit: "SFT",
     areaBreakdown: "",
     users: [],
+    units: [],
     warningThresholdPct: 85
   }
 };

@@ -70,7 +70,11 @@ window.TrackerAnalytics = (function () {
       if (item.subcategory) {
         var key = item.category + "::" + item.subcategory;
         itemTierMap.set(key, tier);
-        itemEst.set(key, { category: item.category, subcategory: item.subcategory, tier: tier, estimated: estAmt });
+        itemEst.set(key, {
+          category: item.category, subcategory: item.subcategory, tier: tier, estimated: estAmt,
+          unit: item.unit || "", estQuantity: Number(item.estQuantity) || 0,
+          estRate: Number(item.estRate) || 0, usesQtyRate: !!item.usesQtyRate
+        });
       }
     });
 
@@ -109,7 +113,8 @@ window.TrackerAnalytics = (function () {
       items.push({
         category: it.category, subcategory: it.subcategory, tier: it.tier,
         estimated: it.estimated, actual: actual, forecast: forecast,
-        variance: it.estimated - actual, started: actual > 0
+        variance: it.estimated - actual, started: actual > 0,
+        unit: it.unit, estQuantity: it.estQuantity, estRate: it.estRate, usesQtyRate: it.usesQtyRate
       });
     });
     // Unplanned spend is a realized cost with no estimate
@@ -372,6 +377,85 @@ window.TrackerAnalytics = (function () {
     };
   }
 
+  /**
+   * Material analytics. A "material" is any estimate item that has a Unit.
+   * Rate = cost / quantity, using only transactions that carry a quantity.
+   */
+  function computeMaterials(state, analytics) {
+    var active = activeOnly(state.expenses);
+    var totalSpent = analytics.totalSpent;
+    var map = new Map();
+
+    (state.estimates || []).forEach(function (e) {
+      if (!e.unit) return;
+      map.set(e.category + "::" + e.subcategory, {
+        key: e.category + "::" + e.subcategory,
+        material: e.subcategory, category: e.category, tier: e.tier, unit: e.unit,
+        estQuantity: Number(e.estQuantity) || 0, plannedRate: Number(e.estRate) || 0,
+        usesQtyRate: !!e.usesQtyRate, estCost: Number(e.estimated) || 0,
+        cost: 0, qty: 0, qtyCost: 0, txns: 0, purchases: []
+      });
+    });
+
+    // expenses arrive newest first, so walk them oldest first
+    active.slice().reverse().forEach(function (x) {
+      var row = map.get(x.category + "::" + x.subcategory);
+      if (!row) return;
+      var amt = Number(x.amount) || 0;
+      row.cost += amt;
+      row.txns += 1;
+      var q = Number(x.quantity) || 0;
+      if (q > 0) {
+        row.qty += q;
+        row.qtyCost += amt;
+        row.purchases.push({ date: x.date, qty: q, amount: amt, rate: amt / q });
+      }
+    });
+
+    var rows = Array.from(map.values()).map(function (r) {
+      r.purchases.sort(function (a, b) { return a.date.localeCompare(b.date); });
+      var first = r.purchases[0], last = r.purchases[r.purchases.length - 1];
+      r.avgRate = r.qty > 0 ? r.qtyCost / r.qty : 0;
+      r.lastRate = last ? last.rate : 0;
+      r.firstRate = first ? first.rate : 0;
+      r.rateChangePct = first && first.rate > 0 && r.purchases.length > 1
+        ? ((last.rate - first.rate) / first.rate) * 100 : null;
+      r.qtyPct = r.estQuantity > 0 ? (r.qty / r.estQuantity) * 100 : null;
+      r.sharePct = totalSpent > 0 ? (r.cost / totalSpent) * 100 : 0;
+      r.overPlanQty = r.estQuantity > 0 && r.qty > r.estQuantity;
+      r.overPlannedRate = r.plannedRate > 0 && r.avgRate > r.plannedRate;
+      return r;
+    });
+
+    var spending = rows.filter(function (r) { return r.cost > 0; })
+      .sort(function (a, b) { return b.cost - a.cost; });
+
+    var catMap = new Map();
+    rows.forEach(function (r) {
+      if (r.cost <= 0) return;
+      if (!catMap.has(r.category)) catMap.set(r.category, { category: r.category, cost: 0, count: 0 });
+      var c = catMap.get(r.category);
+      c.cost += r.cost; c.count += 1;
+    });
+    var byCategory = Array.from(catMap.values()).sort(function (a, b) { return b.cost - a.cost; });
+
+    var materialSpend = rows.reduce(function (s, r) { return s + r.cost; }, 0);
+    return {
+      rows: rows,
+      spending: spending,
+      byCategory: byCategory,
+      summary: {
+        materialCount: rows.length,
+        purchasedCount: spending.length,
+        materialSpend: materialSpend,
+        materialSharePct: totalSpent > 0 ? (materialSpend / totalSpent) * 100 : 0,
+        topMaterial: spending[0] || null,
+        overQtyCount: rows.filter(function (r) { return r.overPlanQty; }).length,
+        overRateCount: rows.filter(function (r) { return r.overPlannedRate; }).length
+      }
+    };
+  }
+
   function computeFundMetrics(funds, expenses, analytics) {
     var active = activeOnly(expenses);
     var totalLimit = (funds || []).reduce(function (s, f) { return s + (Number(f.sanctionedLimit) || 0); }, 0);
@@ -429,6 +513,7 @@ window.TrackerAnalytics = (function () {
     computeTrends: computeTrends,
     computeFundMetrics: computeFundMetrics,
     filterExpenses: filterExpenses,
+    computeMaterials: computeMaterials,
     getBudgetStatus: getBudgetStatus
   };
 })();
