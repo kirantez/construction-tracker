@@ -1,30 +1,21 @@
 /**
  * Financial Analytics Engine (Pure Calculations)
- * Includes Total Funds tracking, Dual Completion Confidence Scores (excluding 0-estimate placeholders),
- * Cumulative Spend Runway, Top Cost Drivers, and Attribution breakdowns.
+ * Forecast = sum over items of max(Estimate, Actual); zero-estimate items with no spend are excluded.
  */
 window.TrackerAnalytics = (function () {
+  var OTHER = function () {
+    return (window.APP_CONFIG && window.APP_CONFIG.OTHER_SUBCATEGORY) || "Other / Unplanned";
+  };
+
   function buildTaxonomy(estimates) {
     var catMap = new Map();
-
     (estimates || []).forEach(function (item) {
       if (!item.category) return;
       if (!catMap.has(item.category)) {
-        catMap.set(item.category, {
-          category: item.category,
-          hasPrimary: false,
-          hasSecondary: false,
-          subcategories: []
-        });
+        catMap.set(item.category, { category: item.category, hasPrimary: false, hasSecondary: false, subcategories: [] });
       }
-
       var entry = catMap.get(item.category);
-      if (item.tier === "Secondary") {
-        entry.hasSecondary = true;
-      } else {
-        entry.hasPrimary = true;
-      }
-
+      if (item.tier === "Secondary") entry.hasSecondary = true; else entry.hasPrimary = true;
       if (item.subcategory && !entry.subcategories.some(function (s) { return s.name === item.subcategory; })) {
         entry.subcategories.push({
           name: item.subcategory,
@@ -34,508 +25,485 @@ window.TrackerAnalytics = (function () {
         });
       }
     });
-
     return Array.from(catMap.values()).map(function (c) {
       var tierScope = "Primary";
       if (c.hasPrimary && c.hasSecondary) tierScope = "Mixed";
       else if (c.hasSecondary) tierScope = "Secondary";
-
-      return {
-        category: c.category,
-        tierScope: tierScope,
-        subcategories: c.subcategories
-      };
+      return { category: c.category, tierScope: tierScope, subcategories: c.subcategories };
     });
+  }
+
+  function activeOnly(expenses) {
+    return (expenses || []).filter(function (x) { return x.status !== "VOID"; });
   }
 
   function computeAnalytics(state) {
     var estimates = state.estimates || [];
-    var expenses = state.expenses || [];
     var funds = state.funds || [];
-
-    var activeExpenses = expenses.filter(function (x) {
-      return x.status !== "VOID";
-    });
+    var active = activeOnly(state.expenses);
 
     var catStats = new Map();
     var itemTierMap = new Map();
     var subActuals = new Map();
+    var itemEst = new Map();
 
-    var primaryEst = 0;
-    var secondaryEst = 0;
+    var primaryEst = 0, secondaryEst = 0;
+
+    function ensureCat(name, hasPrimary) {
+      if (!catStats.has(name)) {
+        catStats.set(name, {
+          category: name, hasPrimary: !!hasPrimary, hasSecondary: false,
+          primaryEst: 0, primaryActual: 0, secondaryEst: 0, secondaryActual: 0,
+          estimated: 0, actual: 0, unplanned: 0, forecast: 0
+        });
+      }
+      return catStats.get(name);
+    }
 
     estimates.forEach(function (item) {
       var estAmt = Number(item.estimated) || 0;
       var tier = item.tier === "Secondary" ? "Secondary" : "Primary";
-
-      if (!catStats.has(item.category)) {
-        catStats.set(item.category, {
-          category: item.category,
-          hasPrimary: false,
-          hasSecondary: false,
-          primaryEst: 0,
-          primaryActual: 0,
-          secondaryEst: 0,
-          secondaryActual: 0,
-          estimated: 0,
-          actual: 0
-        });
-      }
-
-      var cat = catStats.get(item.category);
-      if (tier === "Secondary") {
-        cat.hasSecondary = true;
-        cat.secondaryEst += estAmt;
-        secondaryEst += estAmt;
-      } else {
-        cat.hasPrimary = true;
-        cat.primaryEst += estAmt;
-        primaryEst += estAmt;
-      }
+      var cat = ensureCat(item.category, false);
+      if (tier === "Secondary") { cat.hasSecondary = true; cat.secondaryEst += estAmt; secondaryEst += estAmt; }
+      else { cat.hasPrimary = true; cat.primaryEst += estAmt; primaryEst += estAmt; }
       cat.estimated += estAmt;
-
       if (item.subcategory) {
-        itemTierMap.set(item.category + "::" + item.subcategory, tier);
+        var key = item.category + "::" + item.subcategory;
+        itemTierMap.set(key, tier);
+        itemEst.set(key, {
+          category: item.category, subcategory: item.subcategory, tier: tier, estimated: estAmt,
+          unit: item.unit || "", estQuantity: Number(item.estQuantity) || 0,
+          estRate: Number(item.estRate) || 0, usesQtyRate: !!item.usesQtyRate
+        });
       }
     });
 
-    var primarySpent = 0;
-    var secondarySpent = 0;
-    var unplannedSpent = 0;
+    var primarySpent = 0, secondarySpent = 0, unplannedSpent = 0;
 
-    activeExpenses.forEach(function (exp) {
+    active.forEach(function (exp) {
       var amt = Number(exp.amount) || 0;
       var catName = exp.category || "Uncategorized";
-      var subName = exp.subcategory || (window.APP_CONFIG && window.APP_CONFIG.OTHER_SUBCATEGORY) || "Other / Unplanned";
+      var subName = exp.subcategory || OTHER();
+      var cat = ensureCat(catName, true);
+      cat.actual += amt;
 
-      if (!catStats.has(catName)) {
-        catStats.set(catName, {
-          category: catName,
-          hasPrimary: true,
-          hasSecondary: false,
-          primaryEst: 0,
-          primaryActual: 0,
-          secondaryEst: 0,
-          secondaryActual: 0,
-          estimated: 0,
-          actual: 0
-        });
-      }
-      var catObj = catStats.get(catName);
-      catObj.actual += amt;
+      var key = catName + "::" + subName;
+      subActuals.set(key, (subActuals.get(key) || 0) + amt);
 
-      var itemKey = catName + "::" + subName;
-      subActuals.set(itemKey, (subActuals.get(itemKey) || 0) + amt);
-
-      var matchedTier = itemTierMap.get(itemKey);
-      if (matchedTier === "Primary") {
-        primarySpent += amt;
-        catObj.primaryActual += amt;
-      } else if (matchedTier === "Secondary") {
-        secondarySpent += amt;
-        catObj.secondaryActual += amt;
-      } else {
-        unplannedSpent += amt;
-      }
+      var tier = itemTierMap.get(key);
+      if (tier === "Primary") { primarySpent += amt; cat.primaryActual += amt; }
+      else if (tier === "Secondary") { secondarySpent += amt; cat.secondaryActual += amt; }
+      else { unplannedSpent += amt; cat.unplanned += amt; }
     });
+
+    // Item-level forecast
+    var items = [];
+    var forecastTotal = 0, primaryForecast = 0, secondaryForecast = 0;
+    var startedItems = 0, budgetedItems = 0;
+
+    itemEst.forEach(function (it, key) {
+      var actual = subActuals.get(key) || 0;
+      if (it.estimated <= 0 && actual <= 0) return;
+      var forecast = Math.max(it.estimated, actual);
+      forecastTotal += forecast;
+      if (it.tier === "Secondary") secondaryForecast += forecast; else primaryForecast += forecast;
+      ensureCat(it.category, false).forecast += forecast;
+      budgetedItems += 1;
+      if (actual > 0) startedItems += 1;
+      items.push({
+        category: it.category, subcategory: it.subcategory, tier: it.tier,
+        estimated: it.estimated, actual: actual, forecast: forecast,
+        variance: it.estimated - actual, started: actual > 0,
+        unit: it.unit, estQuantity: it.estQuantity, estRate: it.estRate, usesQtyRate: it.usesQtyRate
+      });
+    });
+    // Unplanned spend is a realized cost with no estimate
+    forecastTotal += unplannedSpent;
+    catStats.forEach(function (c) { c.forecast += c.unplanned; });
 
     var categories = Array.from(catStats.values()).map(function (c) {
       var tierScope = "Primary";
       if (c.hasPrimary && c.hasSecondary) tierScope = "Mixed";
       else if (c.hasSecondary) tierScope = "Secondary";
-
-      var variance = c.estimated - c.actual;
-      var pct = c.estimated > 0 ? (c.actual / c.estimated) * 100 : (c.actual > 0 ? 100 : 0);
-
       return {
-        category: c.category,
-        tierScope: tierScope,
-        primaryEst: c.primaryEst,
-        primaryActual: c.primaryActual,
-        secondaryEst: c.secondaryEst,
-        secondaryActual: c.secondaryActual,
-        estimated: c.estimated,
-        actual: c.actual,
-        variance: variance,
-        pct: pct
+        category: c.category, tierScope: tierScope,
+        primaryEst: c.primaryEst, primaryActual: c.primaryActual,
+        secondaryEst: c.secondaryEst, secondaryActual: c.secondaryActual,
+        estimated: c.estimated, actual: c.actual, forecast: c.forecast, unplanned: c.unplanned,
+        variance: c.estimated - c.actual,
+        forecastVariance: c.estimated - c.forecast,
+        pct: c.estimated > 0 ? (c.actual / c.estimated) * 100 : (c.actual > 0 ? 100 : 0)
       };
     });
 
-    var activeCategories = categories.filter(function (c) {
-      return c.estimated > 0 || c.actual > 0;
-    });
+    var activeCategories = categories.filter(function (c) { return c.estimated > 0 || c.actual > 0; });
 
     var totalEst = primaryEst + secondaryEst;
     var totalSpent = primarySpent + secondarySpent + unplannedSpent;
-    var totalVariance = totalEst - totalSpent;
-    var primaryVariance = primaryEst - primarySpent;
-    var secondaryVariance = secondaryEst - secondarySpent;
-
-    var totalFunds = funds.reduce(function (sum, f) {
-      return sum + (Number(f.sanctionedLimit) || 0);
-    }, 0);
+    var totalFunds = funds.reduce(function (s, f) { return s + (Number(f.sanctionedLimit) || 0); }, 0);
     var remainingFunds = totalFunds - totalSpent;
-    var fundsUsedPct = totalFunds > 0 ? (totalSpent / totalFunds) * 100 : 0;
-    var fundingSurplusVsEst = totalFunds - totalEst;
+    var remainingForecastCost = Math.max(0, forecastTotal - totalSpent);
+    var fundsVsForecast = totalFunds - forecastTotal;
 
-    // Dual-Tier Protection Evaluation
+    var primaryVariance = primaryEst - primarySpent;
     var secondaryOverage = Math.max(0, secondarySpent - secondaryEst);
     var neededForPrimary = Math.max(0, primaryEst - primarySpent);
-    var availableCapital = totalFunds > 0 ? remainingFunds : totalVariance;
+    var availableCapital = totalFunds > 0 ? remainingFunds : (totalEst - totalSpent);
 
     var tierAlert = null;
     if (secondaryOverage > 0 && neededForPrimary > availableCapital) {
-      tierAlert = {
-        type: "TIER_BREACH",
-        secondaryOverage: secondaryOverage,
-        neededForPrimary: neededForPrimary
-      };
+      tierAlert = { type: "TIER_BREACH", secondaryOverage: secondaryOverage, neededForPrimary: neededForPrimary };
     } else if (primaryEst > 0 && primaryVariance < 0) {
-      tierAlert = {
-        type: "PRIMARY_OVERRUN",
-        overage: Math.abs(primaryVariance)
-      };
+      tierAlert = { type: "PRIMARY_OVERRUN", overage: Math.abs(primaryVariance) };
     }
 
-    var baseAnalytics = {
-      categories: categories,
-      activeCategories: activeCategories,
-      subActuals: subActuals,
-      totalEst: totalEst,
-      totalSpent: totalSpent,
-      totalVariance: totalVariance,
-      primaryEst: primaryEst,
-      primarySpent: primarySpent,
-      primaryVariance: primaryVariance,
-      secondaryEst: secondaryEst,
-      secondarySpent: secondarySpent,
-      secondaryVariance: secondaryVariance,
+    var area = Number((state.config && state.config.totalArea)) || 0;
+
+    var a = {
+      categories: categories, activeCategories: activeCategories, items: items, subActuals: subActuals,
+      totalEst: totalEst, totalSpent: totalSpent, totalVariance: totalEst - totalSpent,
+      primaryEst: primaryEst, primarySpent: primarySpent, primaryVariance: primaryVariance,
+      secondaryEst: secondaryEst, secondarySpent: secondarySpent, secondaryVariance: secondaryEst - secondarySpent,
       unplannedSpent: unplannedSpent,
-      totalFunds: totalFunds,
-      remainingFunds: remainingFunds,
-      fundsUsedPct: fundsUsedPct,
-      fundingSurplusVsEst: fundingSurplusVsEst,
+      totalFunds: totalFunds, remainingFunds: remainingFunds,
+      fundsUsedPct: totalFunds > 0 ? (totalSpent / totalFunds) * 100 : 0,
+      forecastTotal: forecastTotal, primaryForecast: primaryForecast, secondaryForecast: secondaryForecast,
+      remainingForecastCost: remainingForecastCost, fundsVsForecast: fundsVsForecast,
+      fundsCoverPct: remainingForecastCost > 0 ? (remainingFunds / remainingForecastCost) * 100 : (remainingFunds >= 0 ? 100 : 0),
+      startedItems: startedItems, budgetedItems: budgetedItems,
+      area: area,
+      actualPerArea: area > 0 ? totalSpent / area : 0,
+      estPerArea: area > 0 ? totalEst / area : 0,
+      forecastPerArea: area > 0 ? forecastTotal / area : 0,
       tierAlert: tierAlert
     };
-
-    baseAnalytics.confidence = computeConfidenceScores(state, baseAnalytics);
-    return baseAnalytics;
+    a.confidence = computeConfidenceScores(state, a);
+    return a;
   }
 
-  /**
-   * Computes objective 0-100% Completion Confidence Scores for both:
-   * 1. Primary (Mandatory) scope
-   * 2. Full Scope (Primary + Secondary)
-   * Automatically excludes 0-estimate placeholder items/categories.
-   */
   function computeConfidenceScores(state, a) {
     var warnPct = (state.config && Number(state.config.warningThresholdPct)) || 85;
 
-    function scoreScope(scopeName, scopeEst, scopeSpent, budgetedRows) {
+    function scoreScope(name, scopeEst, scopeSpent, rows) {
       var remainingNeeded = Math.max(0, scopeEst - scopeSpent);
 
-      // 1. Fund Coverage (40 pts)
-      var fundScore = 22;
-      var fundDetail = "Set Fund_Sources limits to score cash coverage";
+      var fundScore = 22, fundDetail = "Set fund limits to score";
       if (a.totalFunds > 0) {
-        if (a.remainingFunds < 0) {
-          fundScore = 0;
-          fundDetail = "Funds exhausted (" + Math.abs(Math.round(a.fundsUsedPct)) + "% drawn)";
-        } else if (remainingNeeded <= 0) {
-          fundScore = 40;
-          fundDetail = "Remaining funds fully cover scope";
-        } else {
+        if (a.remainingFunds < 0) { fundScore = 0; fundDetail = "Funds exhausted"; }
+        else if (remainingNeeded <= 0) { fundScore = 40; fundDetail = "Scope fully covered"; }
+        else {
           var ratio = a.remainingFunds / remainingNeeded;
-          if (ratio >= 1.10) {
-            fundScore = 40;
-          } else if (ratio >= 1.0) {
-            fundScore = Math.round(34 + ((ratio - 1.0) / 0.10) * 6);
-          } else {
-            fundScore = Math.max(0, Math.round(34 * ratio));
-          }
-          fundDetail = "Remaining funds cover " + Math.round(ratio * 100) + "% of remaining est.";
+          if (ratio >= 1.10) fundScore = 40;
+          else if (ratio >= 1.0) fundScore = Math.round(34 + ((ratio - 1.0) / 0.10) * 6);
+          else fundScore = Math.max(0, Math.round(34 * ratio));
+          fundDetail = Math.round(ratio * 100) + "% cover";
         }
       }
 
-      // 2. Budget Headroom (25 pts)
-      var headroomScore = 18;
-      var headroomDetail = "No baseline estimates entered yet";
+      var headScore = 18, headDetail = "No estimates";
       if (scopeEst > 0) {
-        if (scopeSpent <= scopeEst) {
-          headroomScore = 25;
-          headroomDetail = "Within " + scopeName + " estimate";
-        } else {
-          var overrunPct = ((scopeSpent - scopeEst) / scopeEst) * 100;
-          headroomScore = Math.max(0, Math.round(25 - overrunPct * 1.25));
-          headroomDetail = "Over baseline by " + overrunPct.toFixed(1) + "%";
+        if (scopeSpent <= scopeEst) { headScore = 25; headDetail = "Within estimate"; }
+        else {
+          var over = ((scopeSpent - scopeEst) / scopeEst) * 100;
+          headScore = Math.max(0, Math.round(25 - over * 1.25));
+          headDetail = "+" + over.toFixed(1) + "% over";
         }
       }
 
-      // 3. Category Adherence (20 pts) - excludes 0-estimate placeholders
-      var adherenceScore = 15;
-      var adherenceDetail = "No budgeted categories to evaluate";
-      if (budgetedRows.length > 0) {
-        var overCount = 0;
-        var nearCount = 0;
-        budgetedRows.forEach(function (r) {
+      var adhScore = 15, adhDetail = "No budgeted categories";
+      if (rows.length > 0) {
+        var overCount = 0, nearCount = 0;
+        rows.forEach(function (r) {
           var pct = r.est > 0 ? (r.act / r.est) * 100 : 0;
-          if (r.act > r.est) overCount += 1;
-          else if (pct >= warnPct) nearCount += 1;
+          if (r.act > r.est) overCount++; else if (pct >= warnPct) nearCount++;
         });
-        var penalty = (overCount + nearCount * 0.35) / budgetedRows.length;
-        adherenceScore = Math.max(0, Math.round(20 * (1 - Math.min(1, penalty))));
-        adherenceDetail = overCount + " over budget, " + nearCount + " near limit (of " + budgetedRows.length + ")";
+        var penalty = (overCount + nearCount * 0.35) / rows.length;
+        adhScore = Math.max(0, Math.round(20 * (1 - Math.min(1, penalty))));
+        adhDetail = overCount + " over, " + nearCount + " near";
       }
 
-      // 4. Unplanned Control (15 pts)
-      var unplannedPct = a.totalSpent > 0 ? (a.unplannedSpent / a.totalSpent) * 100 : 0;
-      var unplannedScore = Math.max(0, Math.round(15 - unplannedPct * 0.5));
-      var unplannedDetail = unplannedPct.toFixed(1) + "% unbudgeted/unplanned spend";
+      var upPct = a.totalSpent > 0 ? (a.unplannedSpent / a.totalSpent) * 100 : 0;
+      var upScore = Math.max(0, Math.round(15 - upPct * 0.5));
+      var upDetail = upPct.toFixed(1) + "% unplanned";
 
-      var totalScore = Math.max(0, Math.min(100, fundScore + headroomScore + adherenceScore + unplannedScore));
-      var rating = "At Risk";
-      var badgeClass = "badge-danger";
-      if (totalScore >= 75) {
-        rating = "High";
-        badgeClass = "badge-success";
-      } else if (totalScore >= 50) {
-        rating = "Moderate";
-        badgeClass = "badge-warn";
-      }
+      var total = Math.max(0, Math.min(100, fundScore + headScore + adhScore + upScore));
+      var rating = "At Risk", badgeClass = "badge-danger", color = "#ef4444";
+      if (total >= 75) { rating = "High"; badgeClass = "badge-success"; color = "#22c55e"; }
+      else if (total >= 50) { rating = "Moderate"; badgeClass = "badge-warn"; color = "#f59e0b"; }
 
       return {
-        score: totalScore,
-        rating: rating,
-        badgeClass: badgeClass,
-        remainingNeeded: remainingNeeded,
+        score: total, rating: rating, badgeClass: badgeClass, color: color, remainingNeeded: remainingNeeded,
         factors: [
           { label: "Fund Coverage", score: fundScore, max: 40, detail: fundDetail },
-          { label: "Budget Headroom", score: headroomScore, max: 25, detail: headroomDetail },
-          { label: "Category Adherence", score: adherenceScore, max: 20, detail: adherenceDetail },
-          { label: "Unplanned Control", score: unplannedScore, max: 15, detail: unplannedDetail }
+          { label: "Budget Headroom", score: headScore, max: 25, detail: headDetail },
+          { label: "Category Adherence", score: adhScore, max: 20, detail: adhDetail },
+          { label: "Unplanned Control", score: upScore, max: 15, detail: upDetail }
         ]
       };
     }
 
-    var primaryBudgetedCats = a.categories
-      .filter(function (c) { return c.primaryEst > 0; })
+    var pRows = a.categories.filter(function (c) { return c.primaryEst > 0; })
       .map(function (c) { return { est: c.primaryEst, act: c.primaryActual }; });
-
-    var fullBudgetedCats = a.categories
-      .filter(function (c) { return c.estimated > 0; })
+    var fRows = a.categories.filter(function (c) { return c.estimated > 0; })
       .map(function (c) { return { est: c.estimated, act: c.actual }; });
 
-    var primary = scoreScope("Primary", a.primaryEst, a.primarySpent, primaryBudgetedCats);
-    var full = scoreScope("Full Build", a.totalEst, a.totalSpent, fullBudgetedCats);
-
-    return { primary: primary, full: full };
+    return {
+      primary: scoreScope("Primary", a.primaryEst, a.primarySpent, pRows),
+      full: scoreScope("Full Build", a.totalEst, a.totalSpent, fRows)
+    };
   }
 
-  function computeTrends(state, analytics) {
-    var activeExpenses = (state.expenses || []).filter(function (x) {
-      return x.status !== "VOID";
-    });
-
-    var dateMap = new Map();
-    var userMap = new Map();
-    var fundMap = new Map();
-
-    ((state.config && state.config.users) || []).forEach(function (u) {
-      userMap.set(u, { name: u, amount: 0, count: 0 });
-    });
-    (state.funds || []).forEach(function (f) {
-      fundMap.set(f.fundName, { name: f.fundName, amount: 0, count: 0, limit: Number(f.sanctionedLimit) || 0 });
-    });
-
-    activeExpenses.forEach(function (exp) {
-      var amt = Number(exp.amount) || 0;
-      var dateKey = exp.date && /^\d{4}-\d{2}-\d{2}/.test(exp.date) ? exp.date.slice(0, 10) : "Unknown";
-
-      if (!dateMap.has(dateKey)) {
-        dateMap.set(dateKey, { date: dateKey, spend: 0, count: 0 });
-      }
-      var dEntry = dateMap.get(dateKey);
-      dEntry.spend += amt;
-      dEntry.count += 1;
-
-      var uName = exp.loggedBy || "Unassigned";
-      if (!userMap.has(uName)) userMap.set(uName, { name: uName, amount: 0, count: 0 });
-      userMap.get(uName).amount += amt;
-      userMap.get(uName).count += 1;
-
-      var fName = exp.fundSource || "Unassigned";
-      if (!fundMap.has(fName)) fundMap.set(fName, { name: fName, amount: 0, count: 0, limit: 0 });
-      fundMap.get(fName).amount += amt;
-      fundMap.get(fName).count += 1;
-    });
-
-    var sortedDates = Array.from(dateMap.values()).sort(function (a, b) {
-      if (a.date === "Unknown") return 1;
-      if (b.date === "Unknown") return -1;
-      return a.date.localeCompare(b.date);
-    });
-
-    var running = 0;
-    var runwaySeries = sortedDates.map(function (d) {
-      running += d.spend;
-      return {
-        date: d.date,
-        label: formatShortDate(d.date),
-        spend: d.spend,
-        cumulative: running,
-        count: d.count
-      };
-    });
-
-    var totalSpent = analytics ? analytics.totalSpent : running;
-    var avgTxnSize = activeExpenses.length > 0 ? totalSpent / activeExpenses.length : 0;
-
-    var topExpenses = activeExpenses
-      .slice()
-      .sort(function (a, b) { return (Number(b.amount) || 0) - (Number(a.amount) || 0); })
-      .slice(0, 5);
-
-    var topCostDrivers = (analytics.categories || [])
-      .filter(function (c) { return c.actual > 0; })
-      .slice()
-      .sort(function (a, b) { return b.actual - a.actual; })
-      .slice(0, 5)
-      .map(function (c) {
-        return {
-          category: c.category,
-          tierScope: c.tierScope,
-          estimated: c.estimated,
-          actual: c.actual,
-          variance: c.variance,
-          sharePct: totalSpent > 0 ? (c.actual / totalSpent) * 100 : 0
-        };
-      });
-
-    var budgetedCats = (analytics.categories || []).filter(function (c) { return c.estimated > 0; });
-    var overBudgetCats = budgetedCats.filter(function (c) { return c.actual > c.estimated; });
-
-    var userAttribution = Array.from(userMap.values())
-      .map(function (u) {
-        return {
-          name: u.name,
-          amount: u.amount,
-          count: u.count,
-          pctOfTotal: totalSpent > 0 ? (u.amount / totalSpent) * 100 : 0
-        };
-      })
-      .sort(function (a, b) { return b.amount - a.amount; });
-
-    var fundAttribution = Array.from(fundMap.values())
-      .map(function (f) {
-        return {
-          name: f.name,
-          amount: f.amount,
-          count: f.count,
-          limit: f.limit,
-          pctOfTotal: totalSpent > 0 ? (f.amount / totalSpent) * 100 : 0
-        };
-      })
-      .sort(function (a, b) { return b.amount - a.amount; });
-
-    return {
-      runwaySeries: runwaySeries,
-      topCostDrivers: topCostDrivers,
-      topExpenses: topExpenses,
-      userAttribution: userAttribution,
-      fundAttribution: fundAttribution,
-      summary: {
-        activeTxnCount: activeExpenses.length,
-        avgTxnSize: avgTxnSize,
-        budgetedCategoryCount: budgetedCats.length,
-        overBudgetCategoryCount: overBudgetCats.length,
-        topCategory: topCostDrivers.length > 0 ? topCostDrivers[0] : null,
-        largestExpense: topExpenses.length > 0 ? topExpenses[0] : null
-      }
-    };
+  function isoWeekStart(iso) {
+    var d = new Date(iso + "T00:00:00");
+    if (isNaN(d.getTime())) return null;
+    var day = (d.getDay() + 6) % 7; // Monday = 0
+    d.setDate(d.getDate() - day);
+    var m = String(d.getMonth() + 1).padStart(2, "0");
+    var dd = String(d.getDate()).padStart(2, "0");
+    return d.getFullYear() + "-" + m + "-" + dd;
   }
 
   function formatShortDate(iso) {
     if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || "Unknown";
-    var parts = iso.split("-");
+    var p = iso.split("-");
     var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    var mIdx = parseInt(parts[1], 10) - 1;
-    return parseInt(parts[2], 10) + " " + (months[mIdx] || parts[1]);
+    return parseInt(p[2], 10) + " " + (months[parseInt(p[1], 10) - 1] || p[1]);
   }
 
-  function computeFundMetrics(funds, expenses) {
-    var activeExpenses = (expenses || []).filter(function (x) {
-      return x.status !== "VOID";
+  function computeTrends(state, analytics) {
+    var active = activeOnly(state.expenses).filter(function (x) { return /^\d{4}-\d{2}-\d{2}/.test(x.date || ""); });
+    var dateMap = new Map(), weekMap = new Map(), userMap = new Map(), fundMap = new Map();
+
+    ((state.config && state.config.users) || []).forEach(function (u) { userMap.set(u, { name: u, amount: 0, count: 0 }); });
+    (state.funds || []).forEach(function (f) { fundMap.set(f.fundName, { name: f.fundName, amount: 0, count: 0 }); });
+
+    var allActive = activeOnly(state.expenses);
+    allActive.forEach(function (exp) {
+      var amt = Number(exp.amount) || 0;
+      var u = exp.loggedBy || "Unassigned";
+      if (!userMap.has(u)) userMap.set(u, { name: u, amount: 0, count: 0 });
+      userMap.get(u).amount += amt; userMap.get(u).count += 1;
+      var f = exp.fundSource || "Unassigned";
+      if (!fundMap.has(f)) fundMap.set(f, { name: f, amount: 0, count: 0 });
+      fundMap.get(f).amount += amt; fundMap.get(f).count += 1;
     });
 
+    active.forEach(function (exp) {
+      var amt = Number(exp.amount) || 0;
+      var dk = exp.date.slice(0, 10);
+      if (!dateMap.has(dk)) dateMap.set(dk, { date: dk, spend: 0, count: 0 });
+      dateMap.get(dk).spend += amt; dateMap.get(dk).count += 1;
+
+      var wk = isoWeekStart(dk);
+      if (wk) {
+        if (!weekMap.has(wk)) weekMap.set(wk, { week: wk, spend: 0, count: 0 });
+        weekMap.get(wk).spend += amt; weekMap.get(wk).count += 1;
+      }
+    });
+
+    var sortedDates = Array.from(dateMap.values()).sort(function (a, b) { return a.date.localeCompare(b.date); });
+    var running = 0;
+    var runwaySeries = sortedDates.map(function (d) {
+      running += d.spend;
+      return { date: d.date, label: formatShortDate(d.date), spend: d.spend, cumulative: running, count: d.count };
+    });
+
+    var weeklySeries = Array.from(weekMap.values())
+      .sort(function (a, b) { return a.week.localeCompare(b.week); })
+      .map(function (w) { return { week: w.week, label: formatShortDate(w.week), spend: w.spend, count: w.count }; });
+    var peakWeek = weeklySeries.reduce(function (best, w) { return !best || w.spend > best.spend ? w : best; }, null);
+
+    // Fund drawdown over time (cumulative per fund across all active dates)
+    var fundNames = Array.from(fundMap.keys());
+    var perFundRun = {};
+    fundNames.forEach(function (n) { perFundRun[n] = 0; });
+    var byDate = {};
+    active.forEach(function (x) {
+      var dk = x.date.slice(0, 10);
+      (byDate[dk] = byDate[dk] || []).push(x);
+    });
+    var fundSeries = Object.keys(byDate).sort().map(function (dk) {
+      byDate[dk].forEach(function (x) {
+        var n = x.fundSource || "Unassigned";
+        perFundRun[n] = (perFundRun[n] || 0) + (Number(x.amount) || 0);
+      });
+      var snap = {};
+      Object.keys(perFundRun).forEach(function (n) { snap[n] = perFundRun[n]; });
+      return { date: dk, label: formatShortDate(dk), values: snap };
+    });
+
+    // Average days between payments
+    var avgGapDays = 0;
+    if (sortedDates.length > 1) {
+      var first = new Date(sortedDates[0].date + "T00:00:00");
+      var last = new Date(sortedDates[sortedDates.length - 1].date + "T00:00:00");
+      avgGapDays = Math.round((last - first) / 86400000 / (sortedDates.length - 1) * 10) / 10;
+    }
+
+    var totalSpent = analytics.totalSpent;
+    var topExpenses = allActive.slice().sort(function (a, b) { return (Number(b.amount) || 0) - (Number(a.amount) || 0); }).slice(0, 5);
+
+    var categoryShare = analytics.categories.filter(function (c) { return c.actual > 0; })
+      .slice().sort(function (a, b) { return b.actual - a.actual; })
+      .map(function (c) {
+        return { category: c.category, tierScope: c.tierScope, estimated: c.estimated, actual: c.actual,
+          variance: c.variance, sharePct: totalSpent > 0 ? (c.actual / totalSpent) * 100 : 0 };
+      });
+
+    var budgetedCats = analytics.categories.filter(function (c) { return c.estimated > 0; });
+    var overCats = budgetedCats.filter(function (c) { return c.actual > c.estimated; });
+    var warn = (state.config && Number(state.config.warningThresholdPct)) || 85;
+    var nearCats = budgetedCats.filter(function (c) { return c.actual <= c.estimated && (c.actual / c.estimated) * 100 >= warn; });
+
+    function attrib(map) {
+      return Array.from(map.values()).map(function (v) {
+        return { name: v.name, amount: v.amount, count: v.count, pctOfTotal: totalSpent > 0 ? (v.amount / totalSpent) * 100 : 0 };
+      }).sort(function (a, b) { return b.amount - a.amount; });
+    }
+
+    return {
+      runwaySeries: runwaySeries, weeklySeries: weeklySeries, fundSeries: fundSeries, fundNames: fundNames,
+      categoryShare: categoryShare, topExpenses: topExpenses,
+      userAttribution: attrib(userMap), fundAttribution: attrib(fundMap),
+      summary: {
+        activeTxnCount: allActive.length,
+        avgTxnSize: allActive.length ? totalSpent / allActive.length : 0,
+        budgetedCategoryCount: budgetedCats.length,
+        overCount: overCats.length, nearCount: nearCats.length,
+        topCategory: categoryShare[0] || null,
+        peakWeek: peakWeek, avgGapDays: avgGapDays,
+        weekCount: weeklySeries.length
+      }
+    };
+  }
+
+  /**
+   * Material analytics. A "material" is any estimate item that has a Unit.
+   * Rate = cost / quantity, using only transactions that carry a quantity.
+   */
+  function computeMaterials(state, analytics) {
+    var active = activeOnly(state.expenses);
+    var totalSpent = analytics.totalSpent;
+    var map = new Map();
+
+    (state.estimates || []).forEach(function (e) {
+      if (!e.unit) return;
+      map.set(e.category + "::" + e.subcategory, {
+        key: e.category + "::" + e.subcategory,
+        material: e.subcategory, category: e.category, tier: e.tier, unit: e.unit,
+        estQuantity: Number(e.estQuantity) || 0, plannedRate: Number(e.estRate) || 0,
+        usesQtyRate: !!e.usesQtyRate, estCost: Number(e.estimated) || 0,
+        cost: 0, qty: 0, qtyCost: 0, txns: 0, purchases: []
+      });
+    });
+
+    // expenses arrive newest first, so walk them oldest first
+    active.slice().reverse().forEach(function (x) {
+      var row = map.get(x.category + "::" + x.subcategory);
+      if (!row) return;
+      var amt = Number(x.amount) || 0;
+      row.cost += amt;
+      row.txns += 1;
+      var q = Number(x.quantity) || 0;
+      if (q > 0) {
+        row.qty += q;
+        row.qtyCost += amt;
+        row.purchases.push({ date: x.date, qty: q, amount: amt, rate: amt / q });
+      }
+    });
+
+    var rows = Array.from(map.values()).map(function (r) {
+      r.purchases.sort(function (a, b) { return a.date.localeCompare(b.date); });
+      var first = r.purchases[0], last = r.purchases[r.purchases.length - 1];
+      r.avgRate = r.qty > 0 ? r.qtyCost / r.qty : 0;
+      r.lastRate = last ? last.rate : 0;
+      r.firstRate = first ? first.rate : 0;
+      r.rateChangePct = first && first.rate > 0 && r.purchases.length > 1
+        ? ((last.rate - first.rate) / first.rate) * 100 : null;
+      r.qtyPct = r.estQuantity > 0 ? (r.qty / r.estQuantity) * 100 : null;
+      r.sharePct = totalSpent > 0 ? (r.cost / totalSpent) * 100 : 0;
+      r.overPlanQty = r.estQuantity > 0 && r.qty > r.estQuantity;
+      r.overPlannedRate = r.plannedRate > 0 && r.avgRate > r.plannedRate;
+      return r;
+    });
+
+    var spending = rows.filter(function (r) { return r.cost > 0; })
+      .sort(function (a, b) { return b.cost - a.cost; });
+
+    var catMap = new Map();
+    rows.forEach(function (r) {
+      if (r.cost <= 0) return;
+      if (!catMap.has(r.category)) catMap.set(r.category, { category: r.category, cost: 0, count: 0 });
+      var c = catMap.get(r.category);
+      c.cost += r.cost; c.count += 1;
+    });
+    var byCategory = Array.from(catMap.values()).sort(function (a, b) { return b.cost - a.cost; });
+
+    var materialSpend = rows.reduce(function (s, r) { return s + r.cost; }, 0);
+    return {
+      rows: rows,
+      spending: spending,
+      byCategory: byCategory,
+      summary: {
+        materialCount: rows.length,
+        purchasedCount: spending.length,
+        materialSpend: materialSpend,
+        materialSharePct: totalSpent > 0 ? (materialSpend / totalSpent) * 100 : 0,
+        topMaterial: spending[0] || null,
+        overQtyCount: rows.filter(function (r) { return r.overPlanQty; }).length,
+        overRateCount: rows.filter(function (r) { return r.overPlannedRate; }).length
+      }
+    };
+  }
+
+  function computeFundMetrics(funds, expenses, analytics) {
+    var active = activeOnly(expenses);
+    var totalLimit = (funds || []).reduce(function (s, f) { return s + (Number(f.sanctionedLimit) || 0); }, 0);
+    var remainingNeed = analytics ? analytics.remainingForecastCost : 0;
     return (funds || []).map(function (f) {
       var limit = Number(f.sanctionedLimit) || 0;
-      var drawn = activeExpenses
-        .filter(function (x) { return x.fundSource === f.fundName; })
-        .reduce(function (sum, x) { return sum + (Number(x.amount) || 0); }, 0);
-      var remaining = limit - drawn;
-      var pct = limit > 0 ? (drawn / limit) * 100 : (drawn > 0 ? 100 : 0);
-
+      var drawn = active.filter(function (x) { return x.fundSource === f.fundName; })
+        .reduce(function (s, x) { return s + (Number(x.amount) || 0); }, 0);
+      var share = totalLimit > 0 ? limit / totalLimit : 0;
       return {
-        fundName: f.fundName,
-        notes: f.notes || "",
-        sanctionedLimit: limit,
-        drawn: drawn,
-        remaining: remaining,
-        pct: pct
+        fundName: f.fundName, notes: f.notes || "", sanctionedLimit: limit, drawn: drawn,
+        remaining: limit - drawn,
+        pct: limit > 0 ? (drawn / limit) * 100 : (drawn > 0 ? 100 : 0),
+        forecastNeed: remainingNeed * share
       };
     });
   }
 
   function filterExpenses(expenses, filters) {
     var search = (filters.search || "").trim().toLowerCase();
-    var category = filters.category || "";
-    var subcategory = filters.subcategory || "";
-    var fundSource = filters.fundSource || "";
-    var loggedBy = filters.loggedBy || "";
-    var fromDate = filters.fromDate || "";
-    var toDate = filters.toDate || "";
     var showVoid = Boolean(filters.showVoid);
-
     var rows = (expenses || []).filter(function (x) {
       if (!showVoid && x.status === "VOID") return false;
-      if (category && x.category !== category) return false;
-      if (subcategory && x.subcategory !== subcategory) return false;
-      if (fundSource && x.fundSource !== fundSource) return false;
-      if (loggedBy && x.loggedBy !== loggedBy) return false;
-      if (fromDate && x.date && x.date < fromDate) return false;
-      if (toDate && x.date && x.date > toDate) return false;
+      if (filters.category && x.category !== filters.category) return false;
+      if (filters.subcategory && x.subcategory !== filters.subcategory) return false;
+      if (filters.fundSource && x.fundSource !== filters.fundSource) return false;
+      if (filters.loggedBy && x.loggedBy !== filters.loggedBy) return false;
+      if (filters.fromDate && x.date && x.date < filters.fromDate) return false;
+      if (filters.toDate && x.date && x.date > filters.toDate) return false;
       if (search) {
         var hay = (x.description + " " + x.category + " " + x.subcategory).toLowerCase();
         if (hay.indexOf(search) === -1) return false;
       }
       return true;
     });
-
     var activeRows = rows.filter(function (x) { return x.status !== "VOID"; });
-    var activeTotal = activeRows.reduce(function (sum, x) {
-      return sum + (Number(x.amount) || 0);
-    }, 0);
-
     return {
-      rows: rows,
-      activeCount: activeRows.length,
-      totalCount: rows.length,
-      activeTotal: activeTotal
+      rows: rows, activeCount: activeRows.length, totalCount: rows.length,
+      activeTotal: activeRows.reduce(function (s, x) { return s + (Number(x.amount) || 0); }, 0)
     };
   }
 
   function getBudgetStatus(estimated, actual, warningThresholdPct) {
     var warnPct = Number(warningThresholdPct) || 85;
-    if (estimated === 0 && actual > 0) {
-      return { label: "UNBUDGETED", badgeClass: "badge-warn" };
-    }
-    if (actual > estimated) {
-      return { label: "OVER BUDGET", badgeClass: "badge-danger" };
-    }
-    var pct = estimated > 0 ? (actual / estimated) * 100 : 0;
-    if (pct >= warnPct) {
-      return { label: "NEAR LIMIT", badgeClass: "badge-warn" };
-    }
+    if (estimated === 0 && actual > 0) return { label: "UNBUDGETED", badgeClass: "badge-warn" };
+    if (estimated === 0) return { label: "NO BUDGET", badgeClass: "badge-muted" };
+    if (actual > estimated) return { label: "OVER BUDGET", badgeClass: "badge-danger" };
+    if ((actual / estimated) * 100 >= warnPct) return { label: "NEAR LIMIT", badgeClass: "badge-warn" };
     return { label: "UNDER BUDGET", badgeClass: "badge-success" };
   }
 
@@ -545,6 +513,7 @@ window.TrackerAnalytics = (function () {
     computeTrends: computeTrends,
     computeFundMetrics: computeFundMetrics,
     filterExpenses: filterExpenses,
+    computeMaterials: computeMaterials,
     getBudgetStatus: getBudgetStatus
   };
 })();

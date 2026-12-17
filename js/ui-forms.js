@@ -1,5 +1,5 @@
 /**
- * Form, Dropdown, Budget Preview & Edit Modal Controller
+ * Form, Dropdown, Budget Preview, Mobile Drawer & Edit Modal Controller
  */
 window.TrackerUIForms = (function () {
   function setDefaultQuickEntryDate() {
@@ -7,100 +7,84 @@ window.TrackerUIForms = (function () {
     if (dateInput) dateInput.valueAsDate = new Date();
   }
 
+  /* ---------- Mobile drawer ---------- */
+  function openDrawer() {
+    document.getElementById("quickAddPanel").classList.add("open");
+    document.getElementById("drawerBackdrop").classList.add("open");
+    document.body.style.overflow = "hidden";
+  }
+
+  function closeDrawer() {
+    document.getElementById("quickAddPanel").classList.remove("open");
+    document.getElementById("drawerBackdrop").classList.remove("open");
+    document.body.style.overflow = "";
+  }
+
+  function initDrawer() {
+    document.getElementById("fabAddBtn").addEventListener("click", openDrawer);
+    document.getElementById("drawerCloseBtn").addEventListener("click", closeDrawer);
+    document.getElementById("drawerBackdrop").addEventListener("click", closeDrawer);
+  }
+
+  /* ---------- Dropdowns ---------- */
+  function fillSelect(el, items, getValue, getLabel) {
+    var prev = el.value;
+    el.innerHTML = "";
+    items.forEach(function (it) {
+      var opt = document.createElement("option");
+      opt.value = getValue(it);
+      opt.textContent = getLabel(it);
+      el.appendChild(opt);
+    });
+    if (prev && items.some(function (it) { return getValue(it) === prev; })) el.value = prev;
+  }
+
+  function fillFilter(el, allLabel, values) {
+    var prev = el.value;
+    el.innerHTML = '<option value="">' + allLabel + "</option>";
+    values.forEach(function (v) {
+      var opt = document.createElement("option");
+      opt.value = v;
+      opt.textContent = v;
+      el.appendChild(opt);
+    });
+    el.value = prev;
+  }
+
   function populateAllDropdowns(state) {
     var U = window.TrackerUIUtils;
     var taxonomy = window.TrackerAnalytics.buildTaxonomy(state.estimates);
 
-    // Quick Add & Edit Category dropdowns
     ["qeCategory", "editCategory"].forEach(function (id) {
-      var el = document.getElementById(id);
-      var prev = el.value;
-      el.innerHTML = "";
-      taxonomy.forEach(function (t) {
-        var opt = document.createElement("option");
-        opt.value = t.category;
-        opt.textContent = t.category + " (" + t.tierScope + ")";
-        el.appendChild(opt);
-      });
-      if (prev && taxonomy.some(function (t) { return t.category === prev; })) {
-        el.value = prev;
-      }
+      fillSelect(document.getElementById(id), taxonomy,
+        function (t) { return t.category; },
+        function (t) { return t.category + " (" + t.tierScope + ")"; });
     });
     populateSubcategorySelect(state, "qeCategory", "qeSubcategory");
 
-    // Category filter dropdowns
-    ["estCatFilter", "expCatFilter"].forEach(function (id) {
-      var el = document.getElementById(id);
-      var prev = el.value;
-      el.innerHTML = '<option value="">All Categories</option>';
-      taxonomy.forEach(function (t) {
-        var opt = document.createElement("option");
-        opt.value = t.category;
-        opt.textContent = t.category;
-        el.appendChild(opt);
-      });
-      el.value = prev;
-    });
+    var catNames = taxonomy.map(function (t) { return t.category; });
+    fillFilter(document.getElementById("estCatFilter"), "All Categories", catNames);
+    fillFilter(document.getElementById("expCatFilter"), "All Categories", catNames);
     populateExpenseSubFilter(state);
 
-    // Fund Source dropdowns
+    var funds = state.funds || [];
     ["qeFund", "editFund"].forEach(function (id) {
-      var el = document.getElementById(id);
-      var prev = el.value;
-      el.innerHTML = "";
-      (state.funds || []).forEach(function (f) {
-        var opt = document.createElement("option");
-        opt.value = f.fundName;
-        opt.textContent = f.fundName + " (Limit: " + U.formatCurrency(f.sanctionedLimit, state.config) + ")";
-        el.appendChild(opt);
-      });
-      if (prev && (state.funds || []).some(function (f) { return f.fundName === prev; })) {
-        el.value = prev;
-      }
+      fillSelect(document.getElementById(id), funds,
+        function (f) { return f.fundName; },
+        function (f) { return f.fundName + " (Limit: " + U.formatCurrency(f.sanctionedLimit, state.config) + ")"; });
     });
+    fillFilter(document.getElementById("expFundFilter"), "All Fund Sources",
+      funds.map(function (f) { return f.fundName; }));
 
-    var expFundFilter = document.getElementById("expFundFilter");
-    var prevFundFilter = expFundFilter.value;
-    expFundFilter.innerHTML = '<option value="">All Fund Sources</option>';
-    (state.funds || []).forEach(function (f) {
-      var opt = document.createElement("option");
-      opt.value = f.fundName;
-      opt.textContent = f.fundName;
-      expFundFilter.appendChild(opt);
-    });
-    expFundFilter.value = prevFundFilter;
-
-    // Logged By User dropdowns
     var users = (state.config && state.config.users) || [];
-    var preferredUser = localStorage.getItem(window.APP_CONFIG.STORAGE_KEYS.PREFERRED_USER);
-
+    var preferred = localStorage.getItem(window.APP_CONFIG.STORAGE_KEYS.PREFERRED_USER);
     ["qeLoggedBy", "editLoggedBy"].forEach(function (id) {
       var el = document.getElementById(id);
       var prev = el.value;
-      el.innerHTML = "";
-      users.forEach(function (u) {
-        var opt = document.createElement("option");
-        opt.value = u;
-        opt.textContent = u;
-        el.appendChild(opt);
-      });
-      if (id === "qeLoggedBy" && preferredUser && users.indexOf(preferredUser) !== -1) {
-        el.value = preferredUser;
-      } else if (prev && users.indexOf(prev) !== -1) {
-        el.value = prev;
-      }
+      fillSelect(el, users, function (u) { return u; }, function (u) { return u; });
+      if (id === "qeLoggedBy" && !prev && preferred && users.indexOf(preferred) !== -1) el.value = preferred;
     });
-
-    var expUserFilter = document.getElementById("expUserFilter");
-    var prevUserFilter = expUserFilter.value;
-    expUserFilter.innerHTML = '<option value="">All Users</option>';
-    users.forEach(function (u) {
-      var opt = document.createElement("option");
-      opt.value = u;
-      opt.textContent = u;
-      expUserFilter.appendChild(opt);
-    });
-    expUserFilter.value = prevUserFilter;
+    fillFilter(document.getElementById("expUserFilter"), "All Users", users);
   }
 
   function populateSubcategorySelect(state, catSelectId, subSelectId, ensureValue) {
@@ -119,18 +103,19 @@ window.TrackerUIForms = (function () {
         subEl.appendChild(opt);
       });
     }
-
     var otherOpt = document.createElement("option");
     otherOpt.value = otherLabel;
     otherOpt.textContent = otherLabel;
     subEl.appendChild(otherOpt);
 
     if (ensureValue && !Array.from(subEl.options).some(function (o) { return o.value === ensureValue; })) {
-      var customOpt = document.createElement("option");
-      customOpt.value = ensureValue;
-      customOpt.textContent = ensureValue;
-      subEl.appendChild(customOpt);
+      var custom = document.createElement("option");
+      custom.value = ensureValue;
+      custom.textContent = ensureValue;
+      subEl.appendChild(custom);
     }
+
+    if (subSelectId === "qeSubcategory" && window.__trackerState) syncQtyGroup(window.__trackerState, "qe");
   }
 
   function populateExpenseSubFilter(state) {
@@ -141,7 +126,6 @@ window.TrackerUIForms = (function () {
 
     var taxonomy = window.TrackerAnalytics.buildTaxonomy(state.estimates);
     var list = catName ? taxonomy.filter(function (t) { return t.category === catName; }) : taxonomy;
-
     list.forEach(function (t) {
       t.subcategories.forEach(function (sub) {
         var opt = document.createElement("option");
@@ -150,16 +134,73 @@ window.TrackerUIForms = (function () {
         subEl.appendChild(opt);
       });
     });
-
-    var otherLabel = window.APP_CONFIG.OTHER_SUBCATEGORY;
-    var otherOpt = document.createElement("option");
-    otherOpt.value = otherLabel;
-    otherOpt.textContent = otherLabel;
-    subEl.appendChild(otherOpt);
-
+    var other = document.createElement("option");
+    other.value = window.APP_CONFIG.OTHER_SUBCATEGORY;
+    other.textContent = window.APP_CONFIG.OTHER_SUBCATEGORY;
+    subEl.appendChild(other);
     subEl.value = prev;
   }
 
+    /** Find the estimate item for a category and subcategory. */
+  function findItem(state, cat, sub) {
+    return (state.estimates || []).find(function (i) {
+      return i.category === cat && i.subcategory === sub;
+    });
+  }
+
+  /** Show or hide the Quantity and Unit group for an item, and fill the unit. */
+  function syncQtyGroup(state, prefix) {
+    var cat = document.getElementById(prefix + "Category").value;
+    var sub = document.getElementById(prefix + "Subcategory").value;
+    var item = findItem(state, cat, sub);
+    var group = document.getElementById(prefix + "QtyGroup");
+    var qty = document.getElementById(prefix + "Quantity");
+    var unit = document.getElementById(prefix + "Unit");
+    var has = !!(item && item.unit);
+
+    group.style.display = has ? "block" : "none";
+    qty.required = has;
+    if (has) {
+      unit.value = item.unit;
+    } else {
+      qty.value = "";
+      unit.value = "";
+    }
+    if (prefix === "qe") updateRateLine(state);
+  }
+
+  /** Live line: rate = amount / quantity, compared with the planned rate. */
+  function updateRateLine(state) {
+    var U = window.TrackerUIUtils;
+    var line = document.getElementById("qeRateLine");
+    var cat = document.getElementById("qeCategory").value;
+    var sub = document.getElementById("qeSubcategory").value;
+    var item = findItem(state, cat, sub);
+    var amt = parseFloat(document.getElementById("qeAmount").value) || 0;
+    var qty = parseFloat(document.getElementById("qeQuantity").value) || 0;
+    if (!item || !item.unit) { line.innerHTML = ""; return; }
+
+    var fmt = function (v) { return U.formatCurrency(v, state.config); };
+    var html = "";
+    if (item.usesQtyRate) {
+      html += "Plan: " + item.estQuantity.toLocaleString() + " " + U.escapeHtml(item.unit) + " &times; " +
+        fmt(item.estRate) + " = <strong>" + fmt(item.estimated) + "</strong>";
+    } else if (item.estimated > 0) {
+      html += "Plan: manual estimate <strong>" + fmt(item.estimated) + "</strong>";
+    }
+    if (amt > 0 && qty > 0) {
+      var rate = amt / qty;
+      html += (html ? "<br>" : "") + "This entry: <strong>" + fmt(rate) + " / " + U.escapeHtml(item.unit) + "</strong>";
+      if (item.estRate > 0) {
+        var diff = ((rate - item.estRate) / item.estRate) * 100;
+        html += ' <span class="' + (diff > 0 ? "rate-up" : "rate-down") + '">(' + (diff > 0 ? "+" : "") + diff.toFixed(1) + "% vs plan)</span>";
+      }
+    }
+    line.innerHTML = html;
+    line.style.display = html ? "block" : "none";
+  }
+
+  /* ---------- Budget preview ---------- */
   function updateBudgetPreview(state) {
     var U = window.TrackerUIUtils;
     var catName = document.getElementById("qeCategory").value;
@@ -167,40 +208,38 @@ window.TrackerUIForms = (function () {
     var amt = parseFloat(document.getElementById("qeAmount").value) || 0;
     var previewEl = document.getElementById("qeBudgetPreview");
 
-    if (!catName) {
-      previewEl.style.display = "none";
-      return;
-    }
+    if (!catName) { previewEl.style.display = "none"; return; }
 
     var analytics = window.TrackerAnalytics.computeAnalytics(state);
     var catObj = analytics.categories.find(function (c) { return c.category === catName; });
-    if (!catObj) {
-      previewEl.style.display = "none";
-      return;
-    }
+    if (!catObj) { previewEl.style.display = "none"; return; }
 
-    var estItem = (state.estimates || []).find(function (item) {
-      return item.category === catName && item.subcategory === subName;
+    var estItem = (state.estimates || []).find(function (i) {
+      return i.category === catName && i.subcategory === subName;
     });
 
     var fmt = function (v) { return U.formatCurrency(v, state.config); };
-    var catAfter = catObj.variance - amt;
     var html = "<div><strong>" + U.escapeHtml(catName) + "</strong> remaining: <strong>" + fmt(catObj.variance) + "</strong>";
-    if (amt > 0) {
-      html += " &rarr; After entry: <strong>" + fmt(catAfter) + "</strong>";
-    }
+    if (amt > 0) html += " &rarr; after: <strong>" + fmt(catObj.variance - amt) + "</strong>";
     html += "</div>";
 
     if (estItem) {
       var itemSpent = analytics.subActuals.get(catName + "::" + subName) || 0;
       var itemRemain = (Number(estItem.estimated) || 0) - itemSpent;
-      html += '<div class="sub-label" style="margin-top:2px;">Item (' + U.escapeHtml(estItem.tier) + ') remaining: <strong>' + fmt(itemRemain) + "</strong></div>";
+      html += '<div class="sub-label" style="margin-top:2px;">Item (' + U.escapeHtml(estItem.tier) +
+        ") remaining: <strong>" + fmt(itemRemain) + "</strong></div>";
+    }
+    if (analytics.totalFunds > 0 && amt > 0) {
+      html += '<div class="sub-label" style="margin-top:2px;">Funds left after: <strong>' +
+        fmt(analytics.remainingFunds - amt) + "</strong></div>";
     }
 
     previewEl.innerHTML = html;
     previewEl.style.display = "block";
+    updateRateLine(state);
   }
 
+  /* ---------- Mutations ---------- */
   async function handleQuickAddSubmit(e, state, runMutation) {
     e.preventDefault();
     var btn = document.getElementById("qeSubmitBtn");
@@ -211,17 +250,21 @@ window.TrackerUIForms = (function () {
       description: document.getElementById("qeDesc").value.trim(),
       amount: parseFloat(document.getElementById("qeAmount").value),
       fundSource: document.getElementById("qeFund").value,
+      quantity: document.getElementById("qeQuantity").value === "" ? "" : parseFloat(document.getElementById("qeQuantity").value),
+      unit: document.getElementById("qeUnit").value,
       loggedBy: document.getElementById("qeLoggedBy").value
     };
 
     await runMutation(btn, "Saving...", function () {
       return window.TrackerAPI.addExpense(payload);
     }, function (updatedState) {
-      document.getElementById("quickExpenseForm").reset();
+      document.getElementById("qeDesc").value = "";
+      document.getElementById("qeAmount").value = "";
+      document.getElementById("qeQuantity").value = "";
       setDefaultQuickEntryDate();
       document.getElementById("qeLoggedBy").value = payload.loggedBy;
-      populateSubcategorySelect(updatedState, "qeCategory", "qeSubcategory");
       updateBudgetPreview(updatedState);
+      closeDrawer();
       window.TrackerUIUtils.showToast("Transaction saved to Google Sheets.");
     });
   }
@@ -235,15 +278,17 @@ window.TrackerUIForms = (function () {
 
     var catEl = document.getElementById("editCategory");
     if (!Array.from(catEl.options).some(function (o) { return o.value === txn.category; })) {
-      var extraCat = document.createElement("option");
-      extraCat.value = txn.category;
-      extraCat.textContent = txn.category;
-      catEl.appendChild(extraCat);
+      var extra = document.createElement("option");
+      extra.value = txn.category;
+      extra.textContent = txn.category;
+      catEl.appendChild(extra);
     }
     catEl.value = txn.category;
 
     populateSubcategorySelect(state, "editCategory", "editSubcategory", txn.subcategory);
     document.getElementById("editSubcategory").value = txn.subcategory;
+    syncQtyGroup(state, "edit");
+    if (txn.quantity) document.getElementById("editQuantity").value = txn.quantity;
     document.getElementById("editDesc").value = txn.description;
     document.getElementById("editAmount").value = txn.amount;
     document.getElementById("editFund").value = txn.fundSource;
@@ -267,6 +312,8 @@ window.TrackerUIForms = (function () {
       description: document.getElementById("editDesc").value.trim(),
       amount: parseFloat(document.getElementById("editAmount").value),
       fundSource: document.getElementById("editFund").value,
+      quantity: document.getElementById("editQuantity").value === "" ? "" : parseFloat(document.getElementById("editQuantity").value),
+      unit: document.getElementById("editUnit").value,
       loggedBy: document.getElementById("editLoggedBy").value
     };
 
@@ -279,9 +326,7 @@ window.TrackerUIForms = (function () {
   }
 
   async function handleVoidExpense(txnId, runMutation) {
-    if (!confirm("Void this transaction? It will be marked VOID for audit history and excluded from totals.")) {
-      return;
-    }
+    if (!confirm("Void this transaction? It stays in the sheet as VOID and is excluded from totals.")) return;
     await runMutation(null, "", function () {
       return window.TrackerAPI.voidExpense(txnId);
     }, function () {
@@ -299,6 +344,9 @@ window.TrackerUIForms = (function () {
 
   return {
     setDefaultQuickEntryDate: setDefaultQuickEntryDate,
+    initDrawer: initDrawer,
+    openDrawer: openDrawer,
+    closeDrawer: closeDrawer,
     populateAllDropdowns: populateAllDropdowns,
     populateSubcategorySelect: populateSubcategorySelect,
     populateExpenseSubFilter: populateExpenseSubFilter,
@@ -308,6 +356,8 @@ window.TrackerUIForms = (function () {
     closeEditModal: closeEditModal,
     handleEditSubmit: handleEditSubmit,
     handleVoidExpense: handleVoidExpense,
+    syncQtyGroup: syncQtyGroup,
+    updateRateLine: updateRateLine,
     handleRestoreExpense: handleRestoreExpense
   };
 })();
