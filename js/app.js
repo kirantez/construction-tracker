@@ -1,6 +1,5 @@
 /**
  * Application Orchestrator & Entry Point
- * Handles instant localStorage paint, background/forced sync, and event wiring.
  */
 (function () {
   var state = {
@@ -10,136 +9,124 @@
     expenses: []
   };
 
+  var $ = function (id) { return document.getElementById(id); };
+  var Tabs = function () { return window.TrackerUITabs; };
+  var Forms = function () { return window.TrackerUIForms; };
+
   document.addEventListener("DOMContentLoaded", function () {
-    window.TrackerUIForms.setDefaultQuickEntryDate();
+    Forms().setDefaultQuickEntryDate();
+    Forms().initDrawer();
     window.TrackerCharts.initTooltips();
+    window.TrackerUIUtils.initTheme(function () { renderAllViews(); });
     bindEvents();
 
-    // Instant Paint (Stale-While-Revalidate): show cached data immediately
+    // Instant paint from cache, then background sync
     var cached = window.TrackerUIUtils.loadCachedState();
     if (cached) {
       applyBackendState(cached, false);
-      document.getElementById("syncStatus").textContent = "Cached · Refreshing...";
+      $("syncStatus").textContent = "Cached · Refreshing...";
     }
-
-    // Background sync (uses Apps Script CacheService unless Refresh Data is clicked)
     syncData(false);
   });
 
+  function rerenderEstimates() { Tabs().renderEstimatesTab(state); }
+  function rerenderLog() { Tabs().renderExpenseLog(state); }
+
   function bindEvents() {
-    document.getElementById("refreshBtn").addEventListener("click", function () {
-      syncData(true); // force=1 bypasses Apps Script cache to pull manual Sheet edits
-    });
+    $("refreshBtn").addEventListener("click", function () { syncData(true); });
 
     // Tab switching
     document.querySelectorAll(".tab-btn").forEach(function (btn) {
       btn.addEventListener("click", function () {
-        var targetId = btn.getAttribute("data-tab");
         document.querySelectorAll(".tab-btn").forEach(function (b) { b.classList.remove("active"); });
         document.querySelectorAll(".tab-content").forEach(function (c) { c.classList.remove("active"); });
         btn.classList.add("active");
-        document.getElementById(targetId).classList.add("active");
+        $(btn.getAttribute("data-tab")).classList.add("active");
       });
     });
 
-    // Quick Add form
-    document.getElementById("qeCategory").addEventListener("change", function () {
-      window.TrackerUIForms.populateSubcategorySelect(state, "qeCategory", "qeSubcategory");
-      window.TrackerUIForms.updateBudgetPreview(state);
-    });
-    document.getElementById("qeSubcategory").addEventListener("change", function () {
-      window.TrackerUIForms.updateBudgetPreview(state);
-    });
-    document.getElementById("qeAmount").addEventListener("input", function () {
-      window.TrackerUIForms.updateBudgetPreview(state);
-    });
-    document.getElementById("qeLoggedBy").addEventListener("change", function (e) {
-      if (e.target.value) {
-        localStorage.setItem(window.APP_CONFIG.STORAGE_KEYS.PREFERRED_USER, e.target.value);
-      }
-    });
-    document.getElementById("quickExpenseForm").addEventListener("submit", function (e) {
-      window.TrackerUIForms.handleQuickAddSubmit(e, state, runMutation);
+    // Health status chips
+    $("healthStatusChips").addEventListener("click", function (e) {
+      var chip = e.target.closest(".chip");
+      if (!chip) return;
+      document.querySelectorAll("#healthStatusChips .chip").forEach(function (c) { c.classList.remove("active"); });
+      chip.classList.add("active");
+      Tabs().setHealthStatusFilter(chip.getAttribute("data-status"));
+      Tabs().renderHealthTab(state, window.TrackerAnalytics.computeAnalytics(state));
     });
 
-    // Tab 2 (Detailed Estimates) filters
-    document.getElementById("estTierFilter").addEventListener("change", function () {
-      window.TrackerUITabs.renderEstimatesTab(state);
+    // Quick Add
+    $("qeCategory").addEventListener("change", function () {
+      Forms().populateSubcategorySelect(state, "qeCategory", "qeSubcategory");
+      Forms().updateBudgetPreview(state);
     });
-    document.getElementById("estCatFilter").addEventListener("change", function () {
-      window.TrackerUITabs.renderEstimatesTab(state);
+    $("qeSubcategory").addEventListener("change", function () { Forms().updateBudgetPreview(state); });
+    $("qeAmount").addEventListener("input", function () { Forms().updateBudgetPreview(state); });
+    $("qeLoggedBy").addEventListener("change", function (e) {
+      if (e.target.value) localStorage.setItem(window.APP_CONFIG.STORAGE_KEYS.PREFERRED_USER, e.target.value);
     });
-    document.getElementById("estSearch").addEventListener("input", function () {
-      window.TrackerUITabs.renderEstimatesTab(state);
-    });
-
-    // Tab 3 (Expense Log) filters
-    document.getElementById("expSearch").addEventListener("input", function () {
-      window.TrackerUITabs.renderExpenseLog(state);
-    });
-    document.getElementById("expCatFilter").addEventListener("change", function () {
-      window.TrackerUIForms.populateExpenseSubFilter(state);
-      window.TrackerUITabs.renderExpenseLog(state);
-    });
-    document.getElementById("expSubFilter").addEventListener("change", function () {
-      window.TrackerUITabs.renderExpenseLog(state);
-    });
-    document.getElementById("expFundFilter").addEventListener("change", function () {
-      window.TrackerUITabs.renderExpenseLog(state);
-    });
-    document.getElementById("expUserFilter").addEventListener("change", function () {
-      window.TrackerUITabs.renderExpenseLog(state);
-    });
-    document.getElementById("expFromDate").addEventListener("change", function () {
-      window.TrackerUITabs.renderExpenseLog(state);
-    });
-    document.getElementById("expToDate").addEventListener("change", function () {
-      window.TrackerUITabs.renderExpenseLog(state);
-    });
-    document.getElementById("expShowVoidToggle").addEventListener("change", function () {
-      window.TrackerUITabs.renderExpenseLog(state);
-    });
-    document.getElementById("expResetFiltersBtn").addEventListener("click", function () {
-      window.TrackerUITabs.resetExpenseFilters(state);
+    $("quickExpenseForm").addEventListener("submit", function (e) {
+      Forms().handleQuickAddSubmit(e, state, runMutation);
     });
 
-    // Delegated Edit / Void / Restore actions on Expense Log table
-    document.getElementById("expenseTableBody").addEventListener("click", function (e) {
+    // Estimates tab
+    ["estTierFilter", "estCatFilter"].forEach(function (id) { $(id).addEventListener("change", rerenderEstimates); });
+    $("estSearch").addEventListener("input", rerenderEstimates);
+    $("estToggleAllBtn").addEventListener("click", function () {
+      var nowCollapsed = Tabs().toggleAllGroups(state);
+      $("estToggleAllBtn").textContent = nowCollapsed ? "Expand All" : "Collapse All";
+      rerenderEstimates();
+    });
+    $("estimatesTableBody").addEventListener("click", function (e) {
+      var row = e.target.closest("tr.group-row");
+      if (!row) return;
+      Tabs().toggleEstimateGroup(row.getAttribute("data-group"));
+      rerenderEstimates();
+    });
+
+    // Expense log filters
+    $("expSearch").addEventListener("input", rerenderLog);
+    $("expCatFilter").addEventListener("change", function () {
+      Forms().populateExpenseSubFilter(state);
+      rerenderLog();
+    });
+    ["expSubFilter", "expFundFilter", "expUserFilter", "expFromDate", "expToDate", "expShowVoidToggle"]
+      .forEach(function (id) { $(id).addEventListener("change", rerenderLog); });
+    $("expResetFiltersBtn").addEventListener("click", function () { Tabs().resetExpenseFilters(state); });
+
+    // Edit / Void / Restore
+    $("expenseTableBody").addEventListener("click", function (e) {
       var btn = e.target.closest("button[data-action]");
       if (!btn) return;
       var action = btn.getAttribute("data-action");
       var txnId = btn.getAttribute("data-txn-id");
-
-      if (action === "edit") window.TrackerUIForms.openEditModal(txnId, state);
-      else if (action === "void") window.TrackerUIForms.handleVoidExpense(txnId, runMutation);
-      else if (action === "restore") window.TrackerUIForms.handleRestoreExpense(txnId, runMutation);
+      if (action === "edit") Forms().openEditModal(txnId, state);
+      else if (action === "void") Forms().handleVoidExpense(txnId, runMutation);
+      else if (action === "restore") Forms().handleRestoreExpense(txnId, runMutation);
     });
 
-    // Edit Modal
-    document.getElementById("editCategory").addEventListener("change", function () {
-      window.TrackerUIForms.populateSubcategorySelect(state, "editCategory", "editSubcategory");
+    // Edit modal
+    $("editCategory").addEventListener("change", function () {
+      Forms().populateSubcategorySelect(state, "editCategory", "editSubcategory");
     });
-    document.getElementById("editExpenseForm").addEventListener("submit", function (e) {
-      window.TrackerUIForms.handleEditSubmit(e, runMutation);
-    });
-    document.getElementById("editCloseBtn").addEventListener("click", window.TrackerUIForms.closeEditModal);
-    document.getElementById("editCancelBtn").addEventListener("click", window.TrackerUIForms.closeEditModal);
-    document.getElementById("editModal").addEventListener("click", function (e) {
-      if (e.target.id === "editModal") window.TrackerUIForms.closeEditModal();
+    $("editExpenseForm").addEventListener("submit", function (e) { Forms().handleEditSubmit(e, runMutation); });
+    $("editCloseBtn").addEventListener("click", Forms().closeEditModal);
+    $("editCancelBtn").addEventListener("click", Forms().closeEditModal);
+    $("editModal").addEventListener("click", function (e) {
+      if (e.target.id === "editModal") Forms().closeEditModal();
     });
     document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape") window.TrackerUIForms.closeEditModal();
+      if (e.key === "Escape") { Forms().closeEditModal(); Forms().closeDrawer(); }
     });
   }
 
   async function syncData(forceRefresh) {
-    var statusEl = document.getElementById("syncStatus");
+    var statusEl = $("syncStatus");
     if (!window.TrackerAPI.isApiConfigured()) {
       statusEl.textContent = "API URL Required";
-      window.TrackerUIUtils.showToast("Set API_URL in js/config.js with your Apps Script /exec URL.", 5000);
+      window.TrackerUIUtils.showToast("Set API_URL in js/config.js.", 5000);
       return;
     }
-
     statusEl.textContent = forceRefresh ? "Force Syncing..." : "Syncing...";
     try {
       var data = await window.TrackerAPI.fetchLedgerState(forceRefresh);
@@ -152,57 +139,49 @@
     }
   }
 
-  function applyBackendState(data, persistToCache) {
-    state.config = data.config || state.config;
+  function applyBackendState(data, persist) {
+    state.config = Object.assign({}, window.APP_CONFIG.DEFAULT_PROJECT_CONFIG, data.config || {});
     state.estimates = Array.isArray(data.estimates) ? data.estimates : [];
     state.funds = Array.isArray(data.funds) ? data.funds : [];
     state.expenses = Array.isArray(data.expenses) ? data.expenses : [];
 
-    if (persistToCache !== false) {
+    if (persist !== false) {
       window.TrackerUIUtils.saveCachedState({
-        config: state.config,
-        estimates: state.estimates,
-        funds: state.funds,
-        expenses: state.expenses
+        config: state.config, estimates: state.estimates, funds: state.funds, expenses: state.expenses
       });
     }
-
     window.TrackerUIUtils.renderHeader(state.config);
-    window.TrackerUIForms.populateAllDropdowns(state);
+    Forms().populateAllDropdowns(state);
     renderAllViews();
   }
 
   function renderAllViews() {
     var analytics = window.TrackerAnalytics.computeAnalytics(state);
-    window.TrackerUIUtils.renderKpisAndAlerts(analytics, state.config);
-    window.TrackerUITabs.renderHealthTab(state, analytics);
-    window.TrackerUITabs.renderEstimatesTab(state, analytics);
-    window.TrackerUITabs.renderExpenseLog(state);
-    window.TrackerUITabs.renderFundsTab(state);
-    window.TrackerUITabs.renderAnalyticsTab(state, analytics);
-    window.TrackerUIForms.updateBudgetPreview(state);
+    var trends = window.TrackerAnalytics.computeTrends(state, analytics);
+
+    window.TrackerUIUtils.renderKpis(analytics, state.config, trends);
+    Tabs().renderHealthTab(state, analytics);
+    Tabs().renderEstimatesTab(state, analytics);
+    Tabs().renderExpenseLog(state);
+    Tabs().renderFundsTab(state, analytics, trends);
+    Tabs().renderAnalyticsTab(state, analytics, trends);
+    window.TrackerUIInsights.render(state, analytics, trends);
+    Forms().updateBudgetPreview(state);
   }
 
   async function runMutation(btn, loadingText, apiCallFn, onSuccess) {
-    var origText = btn ? btn.textContent : "";
-    if (btn) {
-      btn.disabled = true;
-      btn.textContent = loadingText;
-    }
-
+    var orig = btn ? btn.textContent : "";
+    if (btn) { btn.disabled = true; btn.textContent = loadingText; }
     try {
       var data = await apiCallFn();
       applyBackendState(data, true);
-      document.getElementById("syncStatus").textContent = "Synced " + new Date().toLocaleTimeString();
+      $("syncStatus").textContent = "Synced " + new Date().toLocaleTimeString();
       if (onSuccess) onSuccess(state);
     } catch (err) {
       console.error(err);
       window.TrackerUIUtils.showToast("Error: " + err.message, 4500);
     } finally {
-      if (btn) {
-        btn.disabled = false;
-        btn.textContent = origText;
-      }
+      if (btn) { btn.disabled = false; btn.textContent = orig; }
     }
   }
 })();

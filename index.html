@@ -2,65 +2,110 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
   <title>Construction Financial Tracker</title>
   <link rel="stylesheet" href="styles.css" />
+  <script>
+    // Apply saved theme before paint to avoid a flash
+    (function () {
+      try {
+        var saved = localStorage.getItem("construction_tracker_theme");
+        var theme = saved || (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        document.documentElement.setAttribute("data-theme", theme);
+      } catch (e) {
+        document.documentElement.setAttribute("data-theme", "light");
+      }
+    })();
+  </script>
 </head>
 <body>
 
   <header class="header">
     <div class="header-brand">
-      <h1 id="projectTitle">Construction Financial Tracker</h1>
-      <p id="projectSubtitle">Connecting to Google Sheets...</p>
+      <div class="brand-logo" aria-hidden="true">&#127959;</div>
+      <div class="brand-text">
+        <h1 id="projectTitle">Construction Financial Tracker</h1>
+        <p id="projectSubtitle">Connecting to Google Sheets...</p>
+      </div>
     </div>
     <div class="header-actions">
       <span class="sync-badge" id="syncStatus">Initializing...</span>
-      <button type="button" class="btn btn-light" id="refreshBtn">Refresh Data</button>
+      <button type="button" class="icon-btn" id="themeToggleBtn" title="Toggle light/dark theme" aria-label="Toggle theme">&#9788;</button>
+      <button type="button" class="btn btn-light" id="refreshBtn">&#8635; Refresh</button>
     </div>
   </header>
 
   <main class="container">
     <div id="tierAlertBanner" class="alert-banner alert-danger" role="alert"></div>
 
-    <!-- Top KPI Cards -->
-    <section class="kpi-grid">
-      <div class="kpi-card kpi-accent-blue">
-        <div class="kpi-title">Estimated Budget (Ref)</div>
-        <div class="kpi-value" id="totalEstKpi">-</div>
-        <div class="kpi-sub" id="perUnitKpi">-</div>
-      </div>
-
+    <!-- KPI Strip (status as of today) -->
+    <section class="kpi-grid" id="kpiGrid">
       <div class="kpi-card kpi-accent-amber">
-        <div class="kpi-title">Total Spent (Active)</div>
-        <div class="kpi-value" id="totalSpentKpi">-</div>
-        <div class="kpi-sub" id="spentFundsPctKpi">-</div>
-        <div class="kpi-sub" id="spentVarianceKpi">-</div>
+        <div class="kpi-top">
+          <div class="kpi-title">Spent to Date</div>
+          <div class="kpi-icon">&#128184;</div>
+        </div>
+        <div class="kpi-value" id="kpiSpentValue">-</div>
+        <div class="kpi-sub" id="kpiSpentSub">-</div>
+        <div class="kpi-spark" id="kpiSpentSpark"></div>
       </div>
 
       <div class="kpi-card kpi-accent-green">
-        <div class="kpi-title">Remaining Funds</div>
-        <div class="kpi-value" id="remainingFundsKpi">-</div>
-        <div class="kpi-sub" id="remainingFundsSubKpi">-</div>
+        <div class="kpi-top">
+          <div class="kpi-title">Remaining Funds</div>
+          <div class="kpi-icon">&#128176;</div>
+        </div>
+        <div class="kpi-value" id="kpiRemainValue">-</div>
+        <div class="kpi-sub" id="kpiRemainSub">-</div>
+        <div class="kpi-bar" id="kpiRemainBar"></div>
       </div>
 
       <div class="kpi-card kpi-accent-indigo">
-        <div class="kpi-title">Primary Mandatory Reserve</div>
-        <div class="kpi-value" id="primaryRemainKpi">-</div>
-        <div class="kpi-sub" id="primarySubtext">-</div>
+        <div class="kpi-top">
+          <div class="kpi-title">Primary Reserve</div>
+          <div class="kpi-icon">&#128737;</div>
+        </div>
+        <div class="kpi-value" id="kpiPrimaryValue">-</div>
+        <div class="kpi-sub" id="kpiPrimarySub">-</div>
+        <div class="kpi-bar" id="kpiPrimaryBar"></div>
+      </div>
+
+      <div class="kpi-card kpi-accent-blue">
+        <div class="kpi-top">
+          <div class="kpi-title">Projected Final Cost</div>
+          <div class="kpi-icon">&#128302;</div>
+        </div>
+        <div class="kpi-value" id="kpiForecastValue">-</div>
+        <div class="kpi-sub" id="kpiForecastSub">-</div>
+        <div class="kpi-sub" id="kpiForecastSub2"></div>
+      </div>
+
+      <div class="kpi-card kpi-accent-slate">
+        <div class="kpi-top">
+          <div class="kpi-title">Cost per Area Unit</div>
+          <div class="kpi-icon">&#128207;</div>
+        </div>
+        <div class="kpi-value" id="kpiAreaValue">-</div>
+        <div class="kpi-sub" id="kpiAreaSub">-</div>
+        <div class="kpi-sub" id="kpiAreaSub2"></div>
       </div>
 
       <div class="kpi-card kpi-accent-teal">
-        <div class="kpi-title">Completion Confidence</div>
-        <div class="kpi-value" id="confidenceKpi">-</div>
-        <div class="kpi-sub" id="confidenceSubKpi">-</div>
+        <div class="kpi-top">
+          <div class="kpi-title">Completion Confidence</div>
+          <div class="kpi-icon">&#127919;</div>
+        </div>
+        <div class="kpi-rings" id="kpiConfidenceRings"></div>
       </div>
     </section>
 
     <div class="main-grid">
-      <!-- Left Sidebar: Quick Expense Entry -->
-      <aside class="card sidebar-card">
+      <!-- Quick Add Sidebar (becomes slide-up drawer on mobile) -->
+      <aside class="card sidebar-card" id="quickAddPanel">
         <div class="card-header">
           <h2 class="card-title">Quick Add Expense</h2>
+          <button type="button" class="icon-btn drawer-close" id="drawerCloseBtn" aria-label="Close">&times;</button>
         </div>
 
         <form id="quickExpenseForm">
@@ -88,46 +133,63 @@
 
           <div class="form-group">
             <label for="qeAmount">Amount</label>
-            <input type="number" id="qeAmount" class="form-control" step="0.01" min="0.01" placeholder="0.00" required />
+            <input type="number" id="qeAmount" class="form-control" step="0.01" min="0.01" inputmode="decimal" placeholder="0.00" required />
           </div>
 
-          <div class="form-group">
-            <label for="qeFund">Fund Source</label>
-            <select id="qeFund" class="form-control" required></select>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="qeFund">Fund Source</label>
+              <select id="qeFund" class="form-control" required></select>
+            </div>
+            <div class="form-group">
+              <label for="qeLoggedBy">Logged By</label>
+              <select id="qeLoggedBy" class="form-control" required></select>
+            </div>
           </div>
 
-          <div class="form-group">
-            <label for="qeLoggedBy">Logged By</label>
-            <select id="qeLoggedBy" class="form-control" required></select>
-          </div>
-
-          <button type="submit" id="qeSubmitBtn" class="btn btn-primary btn-full">
-            Save Transaction
-          </button>
+          <button type="submit" id="qeSubmitBtn" class="btn btn-primary btn-full">Save Transaction</button>
         </form>
       </aside>
 
-      <!-- Right Panel: Analytics & Ledger Tabs -->
-      <section class="card">
+      <!-- Main Panel -->
+      <section class="card main-card">
         <div class="tabs" role="tablist">
-          <button type="button" class="tab-btn active" data-tab="health-tab">1. Budget Health &amp; Tiers</button>
-          <button type="button" class="tab-btn" data-tab="estimates-tab">2. Detailed Estimates</button>
-          <button type="button" class="tab-btn" data-tab="expenses-tab">3. Live Expense Log</button>
-          <button type="button" class="tab-btn" data-tab="funds-tab">4. Fund Sources</button>
-          <button type="button" class="tab-btn" data-tab="analytics-tab">5. Analytics &amp; Trends</button>
+          <button type="button" class="tab-btn active" data-tab="health-tab">&#128200; Budget Health</button>
+          <button type="button" class="tab-btn" data-tab="estimates-tab">&#128221; Estimates</button>
+          <button type="button" class="tab-btn" data-tab="expenses-tab">&#129534; Expense Log <span class="tab-count" id="expTabCount">0</span></button>
+          <button type="button" class="tab-btn" data-tab="funds-tab">&#127974; Funds</button>
+          <button type="button" class="tab-btn" data-tab="analytics-tab">&#128202; Analytics</button>
+          <button type="button" class="tab-btn" data-tab="insights-tab">&#128161; Insights</button>
         </div>
 
-        <!-- Tab 1: Budget Health & Dual-Tier Analytics -->
+        <!-- Tab 1: Budget Health -->
         <div id="health-tab" class="tab-content active">
           <div class="tier-grid" id="tierSummaryGrid"></div>
+
+          <div class="section-head">
+            <h3 class="section-title">Needs Attention</h3>
+            <span class="section-note">Over budget and near-limit categories</span>
+          </div>
+          <div id="attentionList" class="attention-list"></div>
+
+          <div class="section-head">
+            <h3 class="section-title">Category Health</h3>
+            <div class="chip-row" id="healthStatusChips">
+              <button type="button" class="chip active" data-status="">All</button>
+              <button type="button" class="chip" data-status="OVER BUDGET">Over</button>
+              <button type="button" class="chip" data-status="NEAR LIMIT">Near Limit</button>
+              <button type="button" class="chip" data-status="UNDER BUDGET">Under</button>
+              <button type="button" class="chip" data-status="UNBUDGETED">Unbudgeted</button>
+            </div>
+          </div>
           <div class="table-responsive">
-            <table>
+            <table class="responsive-table">
               <thead>
                 <tr>
                   <th>Category</th>
-                  <th>Tier Scope</th>
+                  <th>Tier</th>
                   <th class="text-right">Estimated</th>
-                  <th class="text-right">Actual Spent</th>
+                  <th class="text-right">Actual</th>
                   <th class="text-right">Variance</th>
                   <th>Utilization</th>
                   <th>Status</th>
@@ -138,7 +200,7 @@
           </div>
         </div>
 
-        <!-- Tab 2: Detailed Estimates -->
+        <!-- Tab 2: Estimates -->
         <div id="estimates-tab" class="tab-content">
           <div class="filter-bar">
             <select id="estTierFilter" class="form-control">
@@ -150,17 +212,17 @@
               <option value="">All Categories</option>
             </select>
             <input type="text" id="estSearch" class="form-control" placeholder="Search item or description..." />
+            <button type="button" id="estToggleAllBtn" class="btn btn-outline">Collapse All</button>
           </div>
           <div class="table-responsive">
-            <table>
+            <table class="responsive-table">
               <thead>
                 <tr>
-                  <th>Category</th>
-                  <th>Subcategory / Item</th>
+                  <th>Item</th>
                   <th>Tier</th>
-                  <th>Description</th>
                   <th class="text-right">Estimated</th>
                   <th class="text-right">Actual</th>
+                  <th class="text-right">Forecast</th>
                   <th class="text-right">Variance</th>
                   <th>Status</th>
                 </tr>
@@ -170,7 +232,7 @@
           </div>
         </div>
 
-        <!-- Tab 3: Live Expense Log -->
+        <!-- Tab 3: Expense Log -->
         <div id="expenses-tab" class="tab-content">
           <div class="filter-bar">
             <input type="text" id="expSearch" class="form-control" placeholder="Search description..." />
@@ -188,7 +250,7 @@
             </select>
             <input type="date" id="expFromDate" class="form-control" title="From Date" />
             <input type="date" id="expToDate" class="form-control" title="To Date" />
-            <button type="button" id="expResetFiltersBtn" class="btn btn-outline">Reset Filters</button>
+            <button type="button" id="expResetFiltersBtn" class="btn btn-outline">Reset</button>
           </div>
 
           <div class="filter-summary">
@@ -196,22 +258,22 @@
               <span id="expFilteredCount">0 transactions</span>
               <label class="checkbox-label">
                 <input type="checkbox" id="expShowVoidToggle" />
-                Show Voided Entries
+                Show Voided
               </label>
             </div>
             <strong id="expFilteredTotal">Filtered Total: -</strong>
           </div>
 
           <div class="table-responsive">
-            <table>
+            <table class="responsive-table sticky-head">
               <thead>
                 <tr>
                   <th>Date</th>
-                  <th>Category / Subcategory</th>
+                  <th>Category / Item</th>
                   <th>Description</th>
                   <th class="text-right">Amount</th>
-                  <th>Fund Source</th>
-                  <th>Logged By</th>
+                  <th>Fund</th>
+                  <th>By</th>
                   <th>Status</th>
                   <th class="text-right">Actions</th>
                 </tr>
@@ -221,19 +283,31 @@
           </div>
         </div>
 
-        <!-- Tab 4: Fund Sources -->
+        <!-- Tab 4: Funds -->
         <div id="funds-tab" class="tab-content">
           <div id="fundsSummaryBanner" class="funds-summary-banner"></div>
           <div id="fundsVisualGrid" class="funds-visual-grid"></div>
+
+          <div class="chart-card">
+            <div class="chart-card-header">
+              <div>
+                <h3 class="chart-title">Fund Drawdown Over Time</h3>
+                <p class="chart-subtitle">Cumulative amount drawn from each pool</p>
+              </div>
+            </div>
+            <div id="fundDrawdownChart" class="chart-canvas"></div>
+          </div>
+
           <div class="table-responsive">
-            <table>
+            <table class="responsive-table">
               <thead>
                 <tr>
                   <th>Fund Source</th>
                   <th>Notes</th>
-                  <th class="text-right">Sanctioned Limit</th>
-                  <th class="text-right">Drawn / Spent</th>
+                  <th class="text-right">Limit</th>
+                  <th class="text-right">Drawn</th>
                   <th class="text-right">Remaining</th>
+                  <th class="text-right">Forecast Need</th>
                   <th>Utilization</th>
                 </tr>
               </thead>
@@ -243,26 +317,44 @@
           </div>
         </div>
 
-        <!-- Tab 5: Analytics & Trends -->
+        <!-- Tab 5: Analytics -->
         <div id="analytics-tab" class="tab-content">
-          <div id="confidenceBreakdownCard" class="chart-card"></div>
-
           <div id="trendStatsGrid" class="trend-stats-grid"></div>
 
           <div class="chart-card">
             <div class="chart-card-header">
               <div>
-                <h3 class="chart-title">Cumulative Spend vs. Budget &amp; Fund Runway</h3>
-                <p class="chart-subtitle">Actual expenditure trajectory compared against Primary, Total Estimate, and Total Funds limits</p>
+                <h3 class="chart-title">Budget vs. Forecast vs. Funds</h3>
+                <p class="chart-subtitle">Where the build is heading compared with your capital</p>
+              </div>
+            </div>
+            <div id="budgetForecastChart" class="chart-canvas"></div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-card-header">
+              <div>
+                <h3 class="chart-title">Cumulative Spend Runway</h3>
+                <p class="chart-subtitle">Actual spend against Primary target, forecast and total funds</p>
               </div>
               <div class="chart-legend">
-                <span class="legend-item"><span class="legend-dot dot-blue"></span>Cumulative Spend</span>
-                <span class="legend-item"><span class="legend-dot dot-indigo"></span>Primary Target</span>
-                <span class="legend-item"><span class="legend-dot dot-slate"></span>Est. Budget</span>
-                <span class="legend-item"><span class="legend-dot dot-green"></span>Total Funds</span>
+                <span class="legend-item"><span class="legend-dot dot-blue"></span>Cumulative</span>
+                <span class="legend-item"><span class="legend-dot dot-indigo"></span>Primary</span>
+                <span class="legend-item"><span class="legend-dot dot-amber"></span>Forecast</span>
+                <span class="legend-item"><span class="legend-dot dot-green"></span>Funds</span>
               </div>
             </div>
             <div id="runwayTrendChart" class="chart-canvas"></div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-card-header">
+              <div>
+                <h3 class="chart-title">Weekly Spend Timeline</h3>
+                <p class="chart-subtitle">Spend per week; the tallest bar marks the biggest spike</p>
+              </div>
+            </div>
+            <div id="weeklyChart" class="chart-canvas"></div>
           </div>
 
           <div class="charts-two-col">
@@ -270,63 +362,106 @@
               <div class="chart-card-header">
                 <div>
                   <h3 class="chart-title">Spend Split by Tier</h3>
-                  <p class="chart-subtitle">Primary vs. Secondary vs. Unplanned</p>
+                  <p class="chart-subtitle">Primary, Secondary and Unplanned</p>
                 </div>
               </div>
               <div id="tierDonutChart" class="chart-canvas"></div>
             </div>
-
             <div class="chart-card">
               <div class="chart-card-header">
                 <div>
-                  <h3 class="chart-title">User &amp; Capital Pool Attribution</h3>
-                  <p class="chart-subtitle">Breakdown by Logged By &amp; Fund Source</p>
+                  <h3 class="chart-title">Tier Progress</h3>
+                  <p class="chart-subtitle">Is optional spend outpacing mandatory?</p>
                 </div>
               </div>
-              <div id="attributionSplitChart" class="chart-canvas"></div>
+              <div id="tierProgressPanel"></div>
             </div>
           </div>
 
           <div class="chart-card">
             <div class="chart-card-header">
               <div>
-                <h3 class="chart-title">Estimated vs. Actual by Category</h3>
-                <p class="chart-subtitle">Active categories with estimates or spend (excluding zero-estimate placeholders)</p>
-              </div>
-              <div class="chart-legend">
-                <span class="legend-item"><span class="legend-dot dot-slate"></span>Estimated</span>
-                <span class="legend-item"><span class="legend-dot dot-blue"></span>Actual (Under)</span>
-                <span class="legend-item"><span class="legend-dot dot-red"></span>Actual (Over)</span>
+                <h3 class="chart-title">Category Spend Share</h3>
+                <p class="chart-subtitle">Ranked by share of total actual spend</p>
               </div>
             </div>
-            <div id="categoryComparisonChart" class="chart-canvas"></div>
+            <div id="categoryShareChart" class="chart-canvas"></div>
           </div>
 
           <div class="charts-two-col">
             <div class="chart-card">
               <div class="chart-card-header">
                 <div>
-                  <h3 class="chart-title">Top 5 Cost Drivers (Categories)</h3>
-                  <p class="chart-subtitle">Share of total actual spend &amp; overrun watch</p>
+                  <h3 class="chart-title">Attribution</h3>
+                  <p class="chart-subtitle">By user and by fund source</p>
                 </div>
               </div>
-              <div id="topCostDriversPanel"></div>
+              <div id="attributionSplitChart" class="chart-canvas"></div>
             </div>
-
             <div class="chart-card">
               <div class="chart-card-header">
                 <div>
-                  <h3 class="chart-title">Top 5 Largest Transactions</h3>
-                  <p class="chart-subtitle">Highest single active outlays</p>
+                  <h3 class="chart-title">Top 5 Transactions</h3>
+                  <p class="chart-subtitle">Largest single outlays</p>
                 </div>
               </div>
               <div id="topExpensesPanel"></div>
             </div>
           </div>
         </div>
+
+        <!-- Tab 6: Insights -->
+        <div id="insights-tab" class="tab-content">
+          <div id="insightStatsGrid" class="trend-stats-grid"></div>
+
+          <div class="chart-card">
+            <div class="chart-card-header">
+              <div>
+                <h3 class="chart-title">Forecast Variance by Category</h3>
+                <p class="chart-subtitle">Estimate minus forecast: green means headroom, red means overrun</p>
+              </div>
+            </div>
+            <div id="forecastVarianceChart" class="chart-canvas"></div>
+          </div>
+
+          <div class="charts-two-col">
+            <div class="chart-card">
+              <div class="chart-card-header">
+                <div>
+                  <h3 class="chart-title">Unplanned Spend by Category</h3>
+                  <p class="chart-subtitle">Spend outside itemized estimates</p>
+                </div>
+              </div>
+              <div id="unplannedChart" class="chart-canvas"></div>
+            </div>
+            <div class="chart-card">
+              <div class="chart-card-header">
+                <div>
+                  <h3 class="chart-title">Scope Started</h3>
+                  <p class="chart-subtitle">Items with spend vs. untouched items</p>
+                </div>
+              </div>
+              <div id="scopeStartedPanel"></div>
+            </div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-card-header">
+              <div>
+                <h3 class="chart-title">Confidence Factor Breakdown</h3>
+                <p class="chart-subtitle">Score contribution per factor, Primary and Full Build</p>
+              </div>
+            </div>
+            <div id="confidenceBreakdownCard"></div>
+          </div>
+        </div>
       </section>
     </div>
   </main>
+
+  <!-- Mobile floating add button -->
+  <button type="button" class="fab" id="fabAddBtn" aria-label="Add expense">+ Add</button>
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
 
   <!-- Edit Transaction Modal -->
   <div id="editModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
@@ -355,7 +490,7 @@
         </div>
         <div class="form-group">
           <label for="editAmount">Amount</label>
-          <input type="number" id="editAmount" class="form-control" step="0.01" min="0.01" required />
+          <input type="number" id="editAmount" class="form-control" step="0.01" min="0.01" inputmode="decimal" required />
         </div>
         <div class="form-group">
           <label for="editFund">Fund Source</label>
@@ -383,6 +518,7 @@
   <script src="js/ui-utils.js"></script>
   <script src="js/ui-forms.js"></script>
   <script src="js/ui-tabs.js"></script>
+  <script src="js/ui-insights.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
