@@ -1,0 +1,42 @@
+/* Overrides are scoped to the mobile companion view. */
+body.tracker-mobile > .header,
+body.tracker-mobile > .container,
+body.tracker-mobile > .fab,
+body.tracker-mobile > .drawer-backdrop { display: none !important; }
+
+#trackerMobile {
+  max-width: 680px;
+  margin-inline: auto;
+  padding: max(12px, env(safe-area-inset-top)) 14px calc(86px + env(safe-area-inset-bottom));
+}
+#trackerMobile [hidden] { display: none !important; }
+.tm-header, .tm-sync { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.tm-header a { flex-shrink: 0; color: var(--accent); }
+.tm-sync { font-size: .85rem; color: var(--text-2); }
+#trackerMobile #quickAddPanel {
+  position: static; transform: none; max-height: none; overflow: visible;
+  border-radius: var(--radius); padding: 1rem;
+}
+#trackerMobile #drawerCloseBtn { display: none; }
+#trackerMobile .form-control, .tracker-mobile #editModal .form-control { font-size: 16px; min-height: 44px; }
+#trackerMobile .btn, .tracker-mobile #editModal .btn { min-height: 44px; }
+#tmLog label { display: block; margin: .65rem 0 .3rem; }
+.tm-nav {
+  position: fixed; z-index: 50; bottom: 0; left: 0; right: 0;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem;
+  padding: .65rem max(14px, calc((100% - 652px) / 2)) calc(.65rem + env(safe-area-inset-bottom));
+  background: var(--surface); border-top: 1px solid var(--border);
+}
+.tm-rows { display: grid; gap: .6rem; margin: .75rem 0; }
+.tm-txn {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .75rem;
+  width: 100%; padding: .85rem; border: 1px solid var(--border); background: var(--surface);
+  border-radius: 12px; color: var(--text); text-align: left; font: inherit; cursor: pointer;
+}
+.tm-txn span { grid-column: 1 / -1; color: var(--text-2); font-size: .8rem; overflow-wrap: anywhere; }
+.tm-txn strong { overflow-wrap: anywhere; }
+.tracker-mobile #editModal { padding: 0; }
+.tracker-mobile #editModal .modal-card {
+  max-width: none; max-height: none; height: 100vh; height: 100dvh;
+  border-radius: 0; padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));
+}
