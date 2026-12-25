@@ -7,7 +7,6 @@
   <title>Construction Financial Tracker</title>
   <link rel="stylesheet" href="styles.css" />
   <script>
-    // Apply saved theme before paint to avoid a flash
     (function () {
       try {
         var saved = localStorage.getItem("construction_tracker_theme");
@@ -101,7 +100,7 @@
     </section>
 
     <div class="main-grid">
-      <!-- Quick Add Sidebar (becomes slide-up drawer on mobile) -->
+      <!-- Quick Add Sidebar -->
       <aside class="card sidebar-card" id="quickAddPanel">
         <div class="card-header">
           <h2 class="card-title">Quick Add Expense</h2>
@@ -125,18 +124,19 @@
           </div>
 
           <div id="qeBudgetPreview" class="budget-preview"></div>
+
           <div id="qeQtyGroup" style="display:none;">
-              <div class="form-row">
-                <div class="form-group">
-                  <label for="qeQuantity">Quantity</label>
-                  <input type="number" id="qeQuantity" class="form-control" step="0.01" min="0.01" inputmode="decimal" placeholder="0" />
-                </div>
-                <div class="form-group">
-                  <label for="qeUnit">Unit</label>
-                  <input type="text" id="qeUnit" class="form-control" readonly />
-                </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="qeQuantity">Quantity</label>
+                <input type="number" id="qeQuantity" class="form-control" step="0.01" min="0.01" inputmode="decimal" placeholder="0" />
               </div>
-              <div id="qeRateLine" class="budget-preview" style="display:block;"></div>
+              <div class="form-group">
+                <label for="qeUnit">Unit</label>
+                <input type="text" id="qeUnit" class="form-control" readonly />
+              </div>
+            </div>
+            <div id="qeRateLine" class="budget-preview" style="display:block;"></div>
           </div>
 
           <div class="form-group">
@@ -201,13 +201,12 @@
             <table class="responsive-table">
               <thead>
                 <tr>
-                  <th>Item</th>
+                  <th>Category</th>
                   <th>Tier</th>
-                  <th>Estimate Basis</th>
                   <th class="text-right">Estimated</th>
                   <th class="text-right">Actual</th>
-                  <th class="text-right">Forecast</th>
                   <th class="text-right">Variance</th>
+                  <th>Utilization</th>
                   <th>Status</th>
                 </tr>
               </thead>
@@ -236,6 +235,7 @@
                 <tr>
                   <th>Item</th>
                   <th>Tier</th>
+                  <th>Estimate Basis</th>
                   <th class="text-right">Estimated</th>
                   <th class="text-right">Actual</th>
                   <th class="text-right">Forecast</th>
@@ -248,84 +248,101 @@
           </div>
         </div>
 
-        <!-- Materials -->
-      <div id="materials-tab" class="tab-content">
-        <div id="matStatsGrid" class="trend-stats-grid"></div>
+        <!-- Tab 3: Materials -->
+        <div id="materials-tab" class="tab-content">
+          <div id="matStatsGrid" class="trend-stats-grid"></div>
+          <div id="matAlertPanel"></div>
+          <div id="matRollupPanel"></div>
 
-        <div class="filter-bar">
-          <select id="matCatFilter" class="form-control">
-            <option value="">All Categories</option>
-          </select>
-          <input type="text" id="matSearch" class="form-control" placeholder="Search material..." />
-        </div>
-
-        <div class="chart-card">
-          <div class="chart-card-header">
-            <div>
-              <h3 class="chart-title">Spend by Material</h3>
-              <p class="chart-subtitle">How much has been spent on each material, ranked</p>
-            </div>
+          <div class="filter-bar">
+            <select id="matCatFilter" class="form-control">
+              <option value="">All Categories</option>
+            </select>
+            <select id="matFamilyFilter" class="form-control">
+              <option value="">All Material Families</option>
+            </select>
+            <input type="text" id="matSearch" class="form-control" placeholder="Search material..." />
           </div>
-          <div id="matSpendChart" class="chart-canvas"></div>
-        </div>
 
-        <div class="charts-two-col">
           <div class="chart-card">
             <div class="chart-card-header">
               <div>
-                <h3 class="chart-title">Spend by Category</h3>
-                <p class="chart-subtitle">Material spend per category</p>
+                <h3 class="chart-title">Spend by Material Family</h3>
+                <p class="chart-subtitle">Combined outlay &amp; weighted average price across all types (e.g., all Steel, all Cement)</p>
               </div>
             </div>
-            <div id="matCategoryChart" class="chart-canvas"></div>
+            <div id="matFamilyChart" class="chart-canvas"></div>
+            <div id="matFamilyGrid" class="funds-visual-grid" style="margin-top:1rem;margin-bottom:0;"></div>
           </div>
+
           <div class="chart-card">
             <div class="chart-card-header">
               <div>
-                <h3 class="chart-title">Planned vs Purchased Quantity</h3>
-                <p class="chart-subtitle">Percentage of planned quantity bought</p>
+                <h3 class="chart-title">Spend by Specific Type</h3>
+                <p class="chart-subtitle">How much has been spent on each exact grade / size, ranked</p>
               </div>
             </div>
-            <div id="matQtyChart" class="chart-canvas"></div>
+            <div id="matSpendChart" class="chart-canvas"></div>
           </div>
-        </div>
 
-        <div class="chart-card">
-          <div class="chart-card-header">
-            <div>
-              <h3 class="chart-title">Rate Trend</h3>
-              <p class="chart-subtitle">Rate per unit over time for the selected material</p>
+          <div class="charts-two-col">
+            <div class="chart-card">
+              <div class="chart-card-header">
+                <div>
+                  <h3 class="chart-title">Spend by Category</h3>
+                  <p class="chart-subtitle">Material spend per category</p>
+                </div>
+              </div>
+              <div id="matCategoryChart" class="chart-canvas"></div>
             </div>
-            <select id="matTrendSelect" class="form-control" style="max-width:260px;"></select>
+            <div class="chart-card">
+              <div class="chart-card-header">
+                <div>
+                  <h3 class="chart-title">Planned vs Purchased Quantity</h3>
+                  <p class="chart-subtitle">Percentage of planned quantity bought</p>
+                </div>
+              </div>
+              <div id="matQtyChart" class="chart-canvas"></div>
+            </div>
           </div>
-          <div id="matRateChart" class="chart-canvas"></div>
+
+          <div class="chart-card">
+            <div class="chart-card-header">
+              <div>
+                <h3 class="chart-title">Rate Trend</h3>
+                <p class="chart-subtitle">Rate per unit over time for the selected material type</p>
+              </div>
+              <select id="matTrendSelect" class="form-control" style="max-width:260px;"></select>
+            </div>
+            <div id="matRateChart" class="chart-canvas"></div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="responsive-table">
+              <thead>
+                <tr>
+                  <th>Material</th>
+                  <th>Category</th>
+                  <th>Unit</th>
+                  <th class="text-right">Est. Qty</th>
+                  <th class="text-right">Purchased</th>
+                  <th>% of Plan</th>
+                  <th class="text-right">Planned Rate</th>
+                  <th class="text-right">Avg Rate</th>
+                  <th class="text-right">Last Rate</th>
+                  <th>Rate Alert</th>
+                  <th class="text-right">Est. Cost</th>
+                  <th class="text-right">Actual Cost</th>
+                  <th class="text-right">Share</th>
+                </tr>
+              </thead>
+              <tbody id="matTableBody"></tbody>
+              <tfoot id="matTableFoot"></tfoot>
+            </table>
+          </div>
         </div>
 
-        <div class="table-responsive">
-          <table class="responsive-table">
-            <thead>
-              <tr>
-                <th>Material</th>
-                <th>Category</th>
-                <th>Unit</th>
-                <th class="text-right">Est. Qty</th>
-                <th class="text-right">Purchased</th>
-                <th>% of Plan</th>
-                <th class="text-right">Planned Rate</th>
-                <th class="text-right">Avg Rate</th>
-                <th class="text-right">Last Rate</th>
-                <th class="text-right">Est. Cost</th>
-                <th class="text-right">Actual Cost</th>
-                <th class="text-right">Share</th>
-              </tr>
-            </thead>
-            <tbody id="matTableBody"></tbody>
-            <tfoot id="matTableFoot"></tfoot>
-          </table>
-        </div>
-      </div>
-
-        <!-- Tab 3: Expense Log -->
+        <!-- Tab 4: Expense Log -->
         <div id="expenses-tab" class="tab-content">
           <div class="filter-bar">
             <input type="text" id="expSearch" class="form-control" placeholder="Search description..." />
@@ -376,7 +393,7 @@
           </div>
         </div>
 
-        <!-- Tab 4: Funds -->
+        <!-- Tab 5: Funds -->
         <div id="funds-tab" class="tab-content">
           <div id="fundsSummaryBanner" class="funds-summary-banner"></div>
           <div id="fundsVisualGrid" class="funds-visual-grid"></div>
@@ -410,7 +427,7 @@
           </div>
         </div>
 
-        <!-- Tab 5: Analytics -->
+        <!-- Tab 6: Analytics -->
         <div id="analytics-tab" class="tab-content">
           <div id="trendStatsGrid" class="trend-stats-grid"></div>
 
@@ -503,7 +520,7 @@
           </div>
         </div>
 
-        <!-- Tab 6: Insights -->
+        <!-- Tab 7: Insights -->
         <div id="insights-tab" class="tab-content">
           <div id="insightStatsGrid" class="trend-stats-grid"></div>
 
@@ -549,7 +566,7 @@
           </div>
         </div>
 
-        <!-- Manage (admin PIN, add-only) -->
+        <!-- Tab 8: Manage (admin PIN, add-only) -->
         <div id="manage-tab" class="tab-content">
           <div id="manageLocked" class="manage-lock">
             <h3 class="section-title">Admin access</h3>
@@ -565,7 +582,7 @@
               <h3 class="section-title">Add item to a category</h3>
               <button type="button" id="adminLockBtn" class="btn btn-outline btn-sm">Lock</button>
             </div>
-            <p class="section-note" style="margin-bottom:0.8rem;">Categories are fixed. Names cannot be renamed later. To change an existing item, edit the Google Sheet.</p>
+            <p class="section-note" style="margin-bottom:0.8rem;">Use <strong>Family - Type</strong> naming (e.g., <em>Steel - TMT 16mm</em>) to auto-group items. Categories are fixed.</p>
 
             <form id="addItemForm" class="manage-form">
               <div class="form-group">
@@ -574,7 +591,7 @@
               </div>
               <div class="form-group">
                 <label for="miName">Item / Material name</label>
-                <input type="text" id="miName" class="form-control" placeholder="e.g., Red Bricks" required />
+                <input type="text" id="miName" class="form-control" placeholder="e.g., Steel - TMT 16mm" required />
               </div>
               <div class="form-group">
                 <label for="miTier">Tier</label>
@@ -683,6 +700,7 @@
   <script src="js/ui-utils.js"></script>
   <script src="js/ui-forms.js"></script>
   <script src="js/ui-tabs.js"></script>
+  <script src="js/material-alerts.js"></script>
   <script src="js/ui-materials.js"></script>
   <script src="js/ui-manage.js"></script>
   <script src="js/ui-insights.js"></script>

@@ -2,23 +2,6 @@
  * Application Orchestrator & Entry Point
  */
 (function () {
-  var trackerView = new URLSearchParams(window.location.search).get("view");
-  var trackerMobile = trackerView === "mobile" ||
-    (trackerView !== "desktop" && window.matchMedia &&
-      window.matchMedia("(max-width: 767px) and (pointer: coarse)").matches);
-
-  if (trackerMobile) {
-    var trackerMobileScript = document.createElement("script");
-    trackerMobileScript.src = "js/mobile.js";
-    trackerMobileScript.onerror = function () {
-      var desktop = new URL(window.location.href);
-      desktop.searchParams.set("view", "desktop");
-      window.location.replace(desktop.href);
-    };
-    document.head.appendChild(trackerMobileScript);
-    return;
-  }
-
   var state = {
     config: Object.assign({}, window.APP_CONFIG.DEFAULT_PROJECT_CONFIG),
     estimates: [],
@@ -113,8 +96,12 @@
       rerenderEstimates();
     });
 
-    // Materials tab
-    $("matCatFilter").addEventListener("change", rerenderMaterials);
+    // Materials tab (Category -> Family -> Search -> Rate trend)
+    $("matCatFilter").addEventListener("change", function () {
+      $("matFamilyFilter").value = ""; // family list depends on category
+      rerenderMaterials();
+    });
+    $("matFamilyFilter").addEventListener("change", rerenderMaterials);
     $("matSearch").addEventListener("input", rerenderMaterials);
     $("matTrendSelect").addEventListener("change", rerenderMaterials);
 

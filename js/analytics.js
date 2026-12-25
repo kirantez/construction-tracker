@@ -1,11 +1,18 @@
 /**
  * Financial Analytics Engine (Pure Calculations)
- * Forecast = sum over items of max(Estimate, Actual); zero-estimate items with no spend are excluded.
+ * Supports 3-level material rollups: Specific Type -> Material Family -> Category.
  */
 window.TrackerAnalytics = (function () {
   var OTHER = function () {
     return (window.APP_CONFIG && window.APP_CONFIG.OTHER_SUBCATEGORY) || "Other / Unplanned";
   };
+
+  function extractFamily(name) {
+    var s = String(name || "").trim();
+    var idx = s.indexOf(" - ");
+    if (idx > 0) return s.slice(0, idx).trim();
+    return s;
+  }
 
   function buildTaxonomy(estimates) {
     var catMap = new Map();
@@ -19,6 +26,7 @@ window.TrackerAnalytics = (function () {
       if (item.subcategory && !entry.subcategories.some(function (s) { return s.name === item.subcategory; })) {
         entry.subcategories.push({
           name: item.subcategory,
+          family: extractFamily(item.subcategory),
           tier: item.tier || "Primary",
           description: item.description || "",
           estimated: Number(item.estimated) || 0
@@ -96,7 +104,6 @@ window.TrackerAnalytics = (function () {
       else { unplannedSpent += amt; cat.unplanned += amt; }
     });
 
-    // Item-level forecast
     var items = [];
     var forecastTotal = 0, primaryForecast = 0, secondaryForecast = 0;
     var startedItems = 0, budgetedItems = 0;
@@ -117,7 +124,7 @@ window.TrackerAnalytics = (function () {
         unit: it.unit, estQuantity: it.estQuantity, estRate: it.estRate, usesQtyRate: it.usesQtyRate
       });
     });
-    // Unplanned spend is a realized cost with no estimate
+
     forecastTotal += unplannedSpent;
     catStats.forEach(function (c) { c.forecast += c.unplanned; });
 
@@ -256,7 +263,7 @@ window.TrackerAnalytics = (function () {
   function isoWeekStart(iso) {
     var d = new Date(iso + "T00:00:00");
     if (isNaN(d.getTime())) return null;
-    var day = (d.getDay() + 6) % 7; // Monday = 0
+    var day = (d.getDay() + 6) % 7;
     d.setDate(d.getDate() - day);
     var m = String(d.getMonth() + 1).padStart(2, "0");
     var dd = String(d.getDate()).padStart(2, "0");
@@ -313,7 +320,6 @@ window.TrackerAnalytics = (function () {
       .map(function (w) { return { week: w.week, label: formatShortDate(w.week), spend: w.spend, count: w.count }; });
     var peakWeek = weeklySeries.reduce(function (best, w) { return !best || w.spend > best.spend ? w : best; }, null);
 
-    // Fund drawdown over time (cumulative per fund across all active dates)
     var fundNames = Array.from(fundMap.keys());
     var perFundRun = {};
     fundNames.forEach(function (n) { perFundRun[n] = 0; });
@@ -332,7 +338,6 @@ window.TrackerAnalytics = (function () {
       return { date: dk, label: formatShortDate(dk), values: snap };
     });
 
-    // Average days between payments
     var avgGapDays = 0;
     if (sortedDates.length > 1) {
       var first = new Date(sortedDates[0].date + "T00:00:00");
@@ -378,8 +383,7 @@ window.TrackerAnalytics = (function () {
   }
 
   /**
-   * Material analytics. A "material" is any estimate item that has a Unit.
-   * Rate = cost / quantity, using only transactions that carry a quantity.
+   * Material analytics with Material Family rollups (extracted from "Family - Type").
    */
   function computeMaterials(state, analytics) {
     var active = activeOnly(state.expenses);
@@ -390,14 +394,19 @@ window.TrackerAnalytics = (function () {
       if (!e.unit) return;
       map.set(e.category + "::" + e.subcategory, {
         key: e.category + "::" + e.subcategory,
-        material: e.subcategory, category: e.category, tier: e.tier, unit: e.unit,
-        estQuantity: Number(e.estQuantity) || 0, plannedRate: Number(e.estRate) || 0,
-        usesQtyRate: !!e.usesQtyRate, estCost: Number(e.estimated) || 0,
+        material: e.subcategory,
+        family: extractFamily(e.subcategory),
+        category: e.category,
+        tier: e.tier,
+        unit: e.unit,
+        estQuantity: Number(e.estQuantity) || 0,
+        plannedRate: Number(e.estRate) || 0,
+        usesQtyRate: !!e.usesQtyRate,
+        estCost: Number(e.estimated) || 0,
         cost: 0, qty: 0, qtyCost: 0, txns: 0, purchases: []
       });
     });
 
-    // expenses arrive newest first, so walk them oldest first
     active.slice().reverse().forEach(function (x) {
       var row = map.get(x.category + "::" + x.subcategory);
       if (!row) return;
@@ -430,6 +439,49 @@ window.TrackerAnalytics = (function () {
     var spending = rows.filter(function (r) { return r.cost > 0; })
       .sort(function (a, b) { return b.cost - a.cost; });
 
+    // Material Family rollup (e.g., all "Steel - *" combined, all "Cement - *" combined)
+    var famMap = new Map();
+    rows.forEach(function (r) {
+      if (!famMap.has(r.family)) {
+        famMap.set(r.family, {
+          family: r.family, units: {}, categories: {}, typeCount: 0, purchasedTypeCount: 0,
+          estCost: 0, cost: 0, estQtySum: 0, qtySum: 0, qtyCostSum: 0
+        });
+      }
+      var f = famMap.get(r.family);
+      f.units[r.unit] = true;
+      f.categories[r.category] = true;
+      f.typeCount += 1;
+      if (r.cost > 0) f.purchasedTypeCount += 1;
+      f.estCost += r.estCost;
+      f.cost += r.cost;
+      f.estQtySum += r.estQuantity;
+      f.qtySum += r.qty;
+      f.qtyCostSum += r.qtyCost;
+    });
+
+    var byFamily = Array.from(famMap.values()).map(function (f) {
+      var unitList = Object.keys(f.units);
+      var uniformUnit = unitList.length === 1 ? unitList[0] : "";
+      var totalQty = uniformUnit ? f.qtySum : null;
+      var totalEstQty = uniformUnit ? f.estQtySum : null;
+      var avgRate = (uniformUnit && f.qtySum > 0) ? (f.qtyCostSum / f.qtySum) : 0;
+
+      return {
+        family: f.family,
+        categories: Object.keys(f.categories),
+        uniformUnit: uniformUnit,
+        typeCount: f.typeCount,
+        purchasedTypeCount: f.purchasedTypeCount,
+        estCost: f.estCost,
+        cost: f.cost,
+        estQty: totalEstQty,
+        qty: totalQty,
+        avgRate: avgRate,
+        sharePct: totalSpent > 0 ? (f.cost / totalSpent) * 100 : 0
+      };
+    }).sort(function (a, b) { return b.cost - a.cost || b.estCost - a.estCost || a.family.localeCompare(b.family); });
+
     var catMap = new Map();
     rows.forEach(function (r) {
       if (r.cost <= 0) return;
@@ -443,13 +495,16 @@ window.TrackerAnalytics = (function () {
     return {
       rows: rows,
       spending: spending,
+      byFamily: byFamily,
       byCategory: byCategory,
       summary: {
         materialCount: rows.length,
         purchasedCount: spending.length,
+        familyCount: byFamily.length,
         materialSpend: materialSpend,
         materialSharePct: totalSpent > 0 ? (materialSpend / totalSpent) * 100 : 0,
         topMaterial: spending[0] || null,
+        topFamily: byFamily.find(function (f) { return f.cost > 0; }) || null,
         overQtyCount: rows.filter(function (r) { return r.overPlanQty; }).length,
         overRateCount: rows.filter(function (r) { return r.overPlannedRate; }).length
       }
@@ -508,12 +563,13 @@ window.TrackerAnalytics = (function () {
   }
 
   return {
+    extractFamily: extractFamily,
     buildTaxonomy: buildTaxonomy,
     computeAnalytics: computeAnalytics,
     computeTrends: computeTrends,
+    computeMaterials: computeMaterials,
     computeFundMetrics: computeFundMetrics,
     filterExpenses: filterExpenses,
-    computeMaterials: computeMaterials,
     getBudgetStatus: getBudgetStatus
   };
 })();
