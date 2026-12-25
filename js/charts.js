@@ -100,7 +100,7 @@ window.TrackerCharts = (function () {
     var pw = W - pad.l - pad.r, svg = "";
     rows.forEach(function (r, i) {
       var y = pad.t + i * rowH, w = Math.max(r.val > 0 ? 3 : 0, (r.val / max) * pw);
-      svg += '<g class="svg-interactive" data-tip="' + esc("<strong>" + r.label + "</strong><br>" + fmt(r.val)) + '">' +
+      svg += '<g class="svg-interactive" data-tip="' + esc("<strong>" + esc(r.label) + "</strong><br>" + fmt(r.val)) + '">' +
         '<text x="' + (pad.l - 10) + '" y="' + (y + 25) + '" text-anchor="end" font-size="12" font-weight="600">' + esc(r.label) + "</text>" +
         '<rect x="' + pad.l + '" y="' + (y + 9) + '" width="' + w.toFixed(1) + '" height="22" rx="6" fill="' + r.color + '"/>' +
         '<text x="' + (pad.l + w + 8) + '" y="' + (y + 25) + '" font-size="11" font-weight="700">' + esc(compact(r.val, cfg)) + "</text></g>";
@@ -127,13 +127,13 @@ window.TrackerCharts = (function () {
       .forEach(function (t) {
         if (!(t.v > 0)) return;
         var ty = yFor(t.v).toFixed(1);
-        tl += '<line class="svg-interactive" x1="' + pad.l + '" y1="' + ty + '" x2="' + (W - pad.r) + '" y2="' + ty + '" stroke="' + t.c + '" stroke-width="1.8" stroke-dasharray="' + t.d + '" data-tip="' + esc("<strong>" + t.l + "</strong><br>" + fmt(t.v)) + '"/>';
+        tl += '<line class="svg-interactive" x1="' + pad.l + '" y1="' + ty + '" x2="' + (W - pad.r) + '" y2="' + ty + '" stroke="' + t.c + '" stroke-width="1.8" stroke-dasharray="' + t.d + '" data-tip="' + esc("<strong>" + esc(t.l) + "</strong><br>" + fmt(t.v)) + '"/>';
       });
     var pts = [], dots = "", labels = "", step = series.length > 8 ? Math.ceil(series.length / 7) : 1;
     series.forEach(function (s, i) {
       var x = series.length === 1 ? pad.l + pw / 2 : pad.l + (i / (series.length - 1)) * pw, y = yFor(s.cumulative);
       pts.push(x.toFixed(1) + "," + y.toFixed(1));
-      var tip = "<strong>" + s.date + "</strong><br>Day: " + fmt(s.spend) + " (" + s.count + ")<br>Cumulative: " + fmt(s.cumulative) + (a.totalFunds > 0 ? "<br>Funds left: " + fmt(a.totalFunds - s.cumulative) : "");
+      var tip = "<strong>" + esc(s.date) + "</strong><br>Day: " + fmt(s.spend) + " (" + s.count + ")<br>Cumulative: " + fmt(s.cumulative) + (a.totalFunds > 0 ? "<br>Funds left: " + fmt(a.totalFunds - s.cumulative) : "");
       dots += '<circle class="svg-interactive" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="4.5" fill="#3b82f6" stroke="var(--surface)" stroke-width="2" data-tip="' + esc(tip) + '"/>';
       if (i % step === 0 || i === series.length - 1) labels += '<text x="' + x.toFixed(1) + '" y="' + (H - 14) + '" text-anchor="middle" font-size="10">' + esc(s.label) + "</text>";
     });
@@ -163,7 +163,7 @@ window.TrackerCharts = (function () {
     weeks.forEach(function (w, i) {
       var h = (w.spend / max) * ph, x = pad.l + slot * i + (slot - bw) / 2, y = pad.t + ph - h;
       var isPeak = w.spend === max;
-      bars += '<rect class="svg-interactive" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(2, h).toFixed(1) + '" rx="4" fill="' + (isPeak ? "#f59e0b" : "#3b82f6") + '" data-tip="' + esc("<strong>Week of " + w.label + "</strong><br>" + fmt(w.spend) + "<br>" + w.count + " txns") + '"/>';
+      bars += '<rect class="svg-interactive" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(2, h).toFixed(1) + '" rx="4" fill="' + (isPeak ? "#f59e0b" : "#3b82f6") + '" data-tip="' + esc("<strong>Week of " + esc(w.label) + "</strong><br>" + fmt(w.spend) + "<br>" + w.count + " txns") + '"/>';
       if (i % step === 0) labels += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (H - 14) + '" text-anchor="middle" font-size="10">' + esc(w.label) + "</text>";
     });
     el.innerHTML = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Weekly spend">' + grid + bars + labels + "</svg>";
@@ -183,7 +183,7 @@ window.TrackerCharts = (function () {
     var svg = '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="var(--track)" stroke-width="24"/>';
     segs.forEach(function (s) {
       var share = s.v / total, len = share * C;
-      svg += '<circle class="svg-interactive" cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="' + s.c + '" stroke-width="24" stroke-dasharray="' + len.toFixed(2) + " " + C.toFixed(2) + '" stroke-dashoffset="' + (-off).toFixed(2) + '" transform="rotate(-90 ' + cx + " " + cy + ')" data-tip="' + esc("<strong>" + s.l + "</strong><br>" + fmt(s.v) + " (" + (share * 100).toFixed(1) + "%)") + '"/>';
+      svg += '<circle class="svg-interactive" cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="' + s.c + '" stroke-width="24" stroke-dasharray="' + len.toFixed(2) + " " + C.toFixed(2) + '" stroke-dashoffset="' + (-off).toFixed(2) + '" transform="rotate(-90 ' + cx + " " + cy + ')" data-tip="' + esc("<strong>" + esc(s.l) + "</strong><br>" + fmt(s.v) + " (" + (share * 100).toFixed(1) + "%)") + '"/>';
       off += len;
     });
     var center = a.totalFunds > 0 ? Math.round(total / a.totalFunds * 100) + "%" : (a.totalEst > 0 ? Math.round(total / a.totalEst * 100) + "%" : "");
@@ -216,7 +216,7 @@ window.TrackerCharts = (function () {
     list.forEach(function (c, i) {
       var y = pad.t + i * rowH, w = Math.max(3, (c.actual / max) * pw);
       var over = c.estimated > 0 && c.actual > c.estimated;
-      svg += '<g class="svg-interactive" data-tip="' + esc("<strong>" + c.category + "</strong><br>Spent: " + fmt(c.actual) + " (" + c.sharePct.toFixed(1) + "%)<br>Estimate: " + fmt(c.estimated)) + '">' +
+      svg += '<g class="svg-interactive" data-tip="' + esc("<strong>" + esc(c.category) + "</strong><br>Spent: " + fmt(c.actual) + " (" + c.sharePct.toFixed(1) + "%)<br>Estimate: " + fmt(c.estimated)) + '">' +
         '<text x="' + (pad.l - 10) + '" y="' + (y + 21) + '" text-anchor="end" font-size="11" font-weight="600">' + esc(trunc(c.category, 24)) + "</text>" +
         '<rect x="' + pad.l + '" y="' + (y + 7) + '" width="' + w.toFixed(1) + '" height="18" rx="5" fill="' + (over ? "#ef4444" : colorFor(i)) + '"/>' +
         '<text x="' + (pad.l + w + 8) + '" y="' + (y + 21) + '" font-size="11" font-weight="700">' + c.sharePct.toFixed(1) + "%</text></g>";
@@ -242,7 +242,7 @@ window.TrackerCharts = (function () {
       var col = colorFor(k + 3), pts = series.map(function (s, i) { return X(i).toFixed(1) + "," + (pad.t + ph - ((s.values[n] || 0) / max) * ph).toFixed(1); });
       if (series.length > 1) lines += '<polyline fill="none" stroke="' + col + '" stroke-width="2.4" stroke-linejoin="round" points="' + pts.join(" ") + '"/>';
       series.forEach(function (s, i) {
-        lines += '<circle class="svg-interactive" cx="' + X(i).toFixed(1) + '" cy="' + (pad.t + ph - ((s.values[n] || 0) / max) * ph).toFixed(1) + '" r="3.8" fill="' + col + '" stroke="var(--surface)" stroke-width="1.5" data-tip="' + esc("<strong>" + n + "</strong><br>" + s.date + "<br>Drawn: " + fmt(s.values[n] || 0)) + '"/>';
+        lines += '<circle class="svg-interactive" cx="' + X(i).toFixed(1) + '" cy="' + (pad.t + ph - ((s.values[n] || 0) / max) * ph).toFixed(1) + '" r="3.8" fill="' + col + '" stroke="var(--surface)" stroke-width="1.5" data-tip="' + esc("<strong>" + esc(n) + "</strong><br>" + esc(s.date) + "<br>Drawn: " + fmt(s.values[n] || 0)) + '"/>';
       });
       legend += '<span class="legend-item"><span class="legend-dot" style="background:' + col + ';"></span>' + esc(n) + "</span> ";
     });
@@ -264,7 +264,7 @@ window.TrackerCharts = (function () {
     list.forEach(function (c, i) {
       var y = pad.t + i * rowH, v = c.forecastVariance, w = (Math.abs(v) / maxAbs) * half, neg = v < 0;
       var x = neg ? mid - w : mid;
-      svg += '<g class="svg-interactive" data-tip="' + esc("<strong>" + c.category + "</strong><br>Estimate: " + fmt(c.estimated) + "<br>Forecast: " + fmt(c.forecast) + "<br>Variance: " + fmt(v)) + '">' +
+      svg += '<g class="svg-interactive" data-tip="' + esc("<strong>" + esc(c.category) + "</strong><br>Estimate: " + fmt(c.estimated) + "<br>Forecast: " + fmt(c.forecast) + "<br>Variance: " + fmt(v)) + '">' +
         '<text x="' + (pad.l - 10) + '" y="' + (y + 20) + '" text-anchor="end" font-size="11" font-weight="600">' + esc(trunc(c.category, 24)) + "</text>" +
         '<rect x="' + x.toFixed(1) + '" y="' + (y + 6) + '" width="' + Math.max(v === 0 ? 0 : 2, w).toFixed(1) + '" height="18" rx="4" fill="' + (neg ? "#ef4444" : "#22c55e") + '"/>' +
         '<text x="' + (neg ? x - 6 : x + w + 6).toFixed(1) + '" y="' + (y + 20) + '" text-anchor="' + (neg ? "end" : "start") + '" font-size="10" font-weight="700">' + esc(compact(v, cfg)) + "</text></g>";
@@ -281,7 +281,7 @@ window.TrackerCharts = (function () {
     var max = Math.max.apply(null, list.map(function (c) { return c.unplanned; })), svg = "";
     list.forEach(function (c, i) {
       var y = pad.t + i * rowH, w = Math.max(3, (c.unplanned / max) * pw);
-      svg += '<g class="svg-interactive" data-tip="' + esc("<strong>" + c.category + "</strong><br>Unplanned: " + fmt(c.unplanned)) + '">' +
+      svg += '<g class="svg-interactive" data-tip="' + esc("<strong>" + esc(c.category) + "</strong><br>Unplanned: " + fmt(c.unplanned)) + '">' +
         '<text x="' + (pad.l - 8) + '" y="' + (y + 20) + '" text-anchor="end" font-size="11" font-weight="600">' + esc(trunc(c.category, 20)) + "</text>" +
         '<rect x="' + pad.l + '" y="' + (y + 6) + '" width="' + w.toFixed(1) + '" height="17" rx="5" fill="#f59e0b"/>' +
         '<text x="' + (pad.l + w + 6) + '" y="' + (y + 20) + '" font-size="10" font-weight="700">' + esc(compact(c.unplanned, cfg)) + "</text></g>";
@@ -289,7 +289,35 @@ window.TrackerCharts = (function () {
     el.innerHTML = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Unplanned spend">' + svg + "</svg>";
   }
 
-    /* ---------- Materials: spend ranked by material ---------- */
+  /* ---------- Materials: spend ranked by Material Family (Steel, Cement, Sand...) ---------- */
+  function renderMaterialFamilyChart(el, families, fmt, cfg) {
+    if (!el) return;
+    var list = (families || []).filter(function (f) { return f.cost > 0; });
+    if (!list.length) { empty(el, "Material family rollups appear once material purchases are logged."); return; }
+    var rowH = 34, W = 760, pad = { t: 8, r: 165, b: 8, l: 165 };
+    var H = pad.t + pad.b + list.length * rowH, pw = W - pad.l - pad.r;
+    var max = Math.max.apply(null, list.map(function (f) { return f.cost; }).concat([1])), svg = "";
+    list.forEach(function (f, i) {
+      var y = pad.t + i * rowH, w = Math.max(3, (f.cost / max) * pw);
+      var qtyInfo = (f.uniformUnit && f.qty > 0)
+        ? "<br>Total Qty: " + f.qty.toLocaleString() + " " + esc(f.uniformUnit) +
+          "<br>Weighted Avg Rate: " + fmt(f.avgRate) + " / " + esc(f.uniformUnit)
+        : "";
+      var tip = "<strong>" + esc(f.family) + "</strong> (" + f.purchasedTypeCount + "/" + f.typeCount + " types)<br>" +
+        "Spent: " + fmt(f.cost) + " (" + f.sharePct.toFixed(1) + "%)<br>" +
+        "Estimate: " + fmt(f.estCost) + qtyInfo;
+      var rightText = compact(f.cost, cfg) + " · " + f.sharePct.toFixed(1) + "%";
+      if (f.uniformUnit && f.qty > 0) rightText += " (" + compact(f.qty, cfg) + " " + f.uniformUnit + ")";
+
+      svg += '<g class="svg-interactive" data-tip="' + esc(tip) + '">' +
+        '<text x="' + (pad.l - 10) + '" y="' + (y + 21) + '" text-anchor="end" font-size="11" font-weight="600">' + esc(trunc(f.family, 22)) + "</text>" +
+        '<rect x="' + pad.l + '" y="' + (y + 7) + '" width="' + w.toFixed(1) + '" height="18" rx="5" fill="' + colorFor(i + 1) + '"/>' +
+        '<text x="' + (pad.l + w + 8) + '" y="' + (y + 21) + '" font-size="11" font-weight="700">' + esc(rightText) + "</text></g>";
+    });
+    el.innerHTML = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Spend by material family">' + svg + "</svg>";
+  }
+
+  /* ---------- Materials: spend ranked by specific material type ---------- */
   function renderMaterialSpendChart(el, rows, fmt, cfg) {
     if (!el) return;
     if (!rows || !rows.length) { empty(el, "No material spend yet. Log expenses against material items."); return; }
@@ -298,9 +326,9 @@ window.TrackerCharts = (function () {
     var max = Math.max.apply(null, rows.map(function (r) { return r.cost; }).concat([1])), svg = "";
     rows.forEach(function (r, i) {
       var y = pad.t + i * rowH, w = Math.max(3, (r.cost / max) * pw);
-      var tip = "<strong>" + r.material + "</strong> (" + r.category + ")<br>Spent: " + fmt(r.cost) +
+      var tip = "<strong>" + esc(r.material) + "</strong> (" + esc(r.category) + ")<br>Spent: " + fmt(r.cost) +
         " (" + r.sharePct.toFixed(1) + "% of total)<br>Estimate: " + fmt(r.estCost) +
-        (r.qty > 0 ? "<br>Qty: " + r.qty.toLocaleString() + " " + r.unit + "<br>Avg rate: " + fmt(r.avgRate) : "");
+        (r.qty > 0 ? "<br>Qty: " + r.qty.toLocaleString() + " " + esc(r.unit) + "<br>Avg rate: " + fmt(r.avgRate) : "");
       svg += '<g class="svg-interactive" data-tip="' + esc(tip) + '">' +
         '<text x="' + (pad.l - 10) + '" y="' + (y + 21) + '" text-anchor="end" font-size="11" font-weight="600">' + esc(trunc(r.material, 24)) + "</text>" +
         '<rect x="' + pad.l + '" y="' + (y + 7) + '" width="' + w.toFixed(1) + '" height="18" rx="5" fill="' + colorFor(i) + '"/>' +
@@ -319,7 +347,7 @@ window.TrackerCharts = (function () {
     var max = Math.max.apply(null, list.map(function (c) { return c.cost; })), svg = "";
     list.forEach(function (c, i) {
       var y = pad.t + i * rowH, w = Math.max(3, (c.cost / max) * pw);
-      svg += '<g class="svg-interactive" data-tip="' + esc("<strong>" + c.category + "</strong><br>" + fmt(c.cost) + "<br>" + c.count + " materials") + '">' +
+      svg += '<g class="svg-interactive" data-tip="' + esc("<strong>" + esc(c.category) + "</strong><br>" + fmt(c.cost) + "<br>" + c.count + " materials") + '">' +
         '<text x="' + (pad.l - 8) + '" y="' + (y + 20) + '" text-anchor="end" font-size="11" font-weight="600">' + esc(trunc(c.category, 22)) + "</text>" +
         '<rect x="' + pad.l + '" y="' + (y + 6) + '" width="' + w.toFixed(1) + '" height="17" rx="5" fill="' + colorFor(i + 2) + '"/>' +
         '<text x="' + (pad.l + w + 6) + '" y="' + (y + 20) + '" font-size="10" font-weight="700">' + esc(compact(c.cost, cfg)) + "</text></g>";
@@ -341,8 +369,8 @@ window.TrackerCharts = (function () {
       '<text x="' + x100.toFixed(1) + '" y="8" text-anchor="middle" font-size="10">100% plan</text>';
     list.forEach(function (r, i) {
       var y = pad.t + i * rowH, p = r.qtyPct || 0, w = Math.max(p > 0 ? 3 : 0, (p / max) * pw);
-      var tip = "<strong>" + r.material + "</strong><br>Planned: " + r.estQuantity.toLocaleString() + " " + r.unit +
-        "<br>Purchased: " + r.qty.toLocaleString() + " " + r.unit + "<br>" + p.toFixed(1) + "% of plan";
+      var tip = "<strong>" + esc(r.material) + "</strong><br>Planned: " + r.estQuantity.toLocaleString() + " " + esc(r.unit) +
+        "<br>Purchased: " + r.qty.toLocaleString() + " " + esc(r.unit) + "<br>" + p.toFixed(1) + "% of plan";
       svg += '<g class="svg-interactive" data-tip="' + esc(tip) + '">' +
         '<text x="' + (pad.l - 8) + '" y="' + (y + 20) + '" text-anchor="end" font-size="11" font-weight="600">' + esc(trunc(r.material, 22)) + "</text>" +
         '<rect x="' + pad.l + '" y="' + (y + 6) + '" width="' + w.toFixed(1) + '" height="17" rx="5" fill="' + (p > 100 ? "#ef4444" : "#3b82f6") + '"/>' +
@@ -369,12 +397,14 @@ window.TrackerCharts = (function () {
     var plan = "";
     if (mat.plannedRate > 0) {
       var py = Y(mat.plannedRate).toFixed(1);
-      plan = '<line class="svg-interactive" x1="' + pad.l + '" y1="' + py + '" x2="' + (W - pad.r) + '" y2="' + py + '" stroke="#f59e0b" stroke-width="1.8" stroke-dasharray="6,4" data-tip="' + esc("<strong>Planned rate</strong><br>" + fmt(mat.plannedRate) + " / " + mat.unit) + '"/>';
+      plan = '<line class="svg-interactive" x1="' + pad.l + '" y1="' + py + '" x2="' + (W - pad.r) + '" y2="' + py + '" stroke="#f59e0b" stroke-width="1.8" stroke-dasharray="6,4" data-tip="' + esc("<strong>Planned rate</strong><br>" + fmt(mat.plannedRate) + " / " + esc(mat.unit)) + '"/>';
     }
     var poly = pts.length > 1 ? '<polyline fill="none" stroke="#3b82f6" stroke-width="2.6" stroke-linejoin="round" points="' + pts.map(function (p, i) { return X(i).toFixed(1) + "," + Y(p.rate).toFixed(1); }).join(" ") + '"/>' : "";
     var dots = "", labels = "", step = pts.length > 8 ? Math.ceil(pts.length / 7) : 1;
     pts.forEach(function (p, i) {
-      dots += '<circle class="svg-interactive" cx="' + X(i).toFixed(1) + '" cy="' + Y(p.rate).toFixed(1) + '" r="4.5" fill="#3b82f6" stroke="var(--surface)" stroke-width="2" data-tip="' + esc("<strong>" + p.date + "</strong><br>Rate: " + fmt(p.rate) + " / " + mat.unit + "<br>Qty: " + p.qty.toLocaleString() + " " + mat.unit + "<br>Cost: " + fmt(p.amount)) + '"/>';
+      var above = mat.plannedRate > 0 && p.rate > mat.plannedRate;
+      var pv = mat.plannedRate > 0 ? ((p.rate - mat.plannedRate) / mat.plannedRate) * 100 : null;
+      dots += '<circle class="svg-interactive" cx="' + X(i).toFixed(1) + '" cy="' + Y(p.rate).toFixed(1) + '" r="4.5" fill="' + (above ? "#ef4444" : "#3b82f6") + '" stroke="var(--surface)" stroke-width="2" data-tip="' + esc("<strong>" + esc(p.date) + "</strong><br>Rate: " + fmt(p.rate) + " / " + esc(mat.unit) + (pv !== null ? "<br>" + (pv > 0 ? "+" : "") + pv.toFixed(1) + "% vs plan" : "") + "<br>Qty: " + p.qty.toLocaleString() + " " + esc(mat.unit) + "<br>Cost: " + fmt(p.amount)) + '"/>';
       if (i % step === 0 || i === pts.length - 1) labels += '<text x="' + X(i).toFixed(1) + '" y="' + (H - 14) + '" text-anchor="middle" font-size="10">' + esc(p.date.slice(5)) + "</text>";
     });
     el.innerHTML = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Rate trend">' + grid + plan + poly + dots + labels + "</svg>";
@@ -386,10 +416,11 @@ window.TrackerCharts = (function () {
     renderWeeklyChart: renderWeeklyChart, renderTierDonutChart: renderTierDonutChart,
     renderAttributionChart: renderAttributionChart, renderCategoryShareChart: renderCategoryShareChart,
     renderFundDrawdownChart: renderFundDrawdownChart, renderForecastVarianceChart: renderForecastVarianceChart,
+    renderUnplannedChart: renderUnplannedChart,
+    renderMaterialFamilyChart: renderMaterialFamilyChart,
     renderMaterialSpendChart: renderMaterialSpendChart,
     renderMaterialCategoryChart: renderMaterialCategoryChart,
     renderMaterialQtyChart: renderMaterialQtyChart,
-    renderMaterialRateChart: renderMaterialRateChart,
-    renderUnplannedChart: renderUnplannedChart
+    renderMaterialRateChart: renderMaterialRateChart
   };
 })();

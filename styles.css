@@ -521,3 +521,39 @@ tr.item-row.hidden { display: none; }
     text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-2); text-align: left;
   }
 }
+
+/* Rate outlier alerts */
+.sev-watch { background: var(--warn-bg); color: var(--warn-text); }
+.sev-warning { background: #fed7aa; color: #9a3412; }
+.sev-critical { background: var(--danger-bg); color: var(--danger-text); }
+.sev-saving, .sev-good { background: var(--success-bg); color: var(--success-text); }
+[data-theme="dark"] .sev-warning { background: #4a2a0d; color: #fdba74; }
+
+.sev-text-watch { color: var(--warn-text); font-weight: 600; }
+.sev-text-warning { color: #c2410c; font-weight: 600; }
+.sev-text-critical { color: var(--danger-text); font-weight: 700; }
+.sev-text-saving { color: var(--success-text); font-weight: 600; }
+[data-theme="dark"] .sev-text-warning { color: #fdba74; }
+
+.sev-card-watch { border-left-color: var(--warn); }
+.sev-card-warning { border-left-color: #ea580c; }
+.sev-card-critical { border-left-color: var(--danger); }
+
+tr.mat-row.clickable { cursor: pointer; }
+tr.mat-row.clickable:hover td { background: var(--surface-2); }
+tr.mat-detail td { background: var(--surface-2) !important; padding: 0.8rem 1rem; }
+.detail-table { width: 100%; font-size: 0.8rem; }
+.detail-table th, .detail-table td { padding: 0.35rem 0.5rem; background: transparent !important; }
+
+@media (max-width: 640px) {
+  tr.mat-detail td { display: block; }
+  .detail-table, .detail-table thead, .detail-table tbody, .detail-table tr, .detail-table td { display: revert; }
+}
+
+/* Highlight overpriced values */
+.val-over {
+  display: inline-block; padding: 0.1rem 0.45rem; border-radius: 6px;
+  background: var(--danger-bg); color: var(--danger-text); font-weight: 700;
+}
+tr.sev-row-critical td { background: color-mix(in srgb, var(--danger-bg) 45%, transparent) !important; }
+tr.sev-row-critical td:first-child { box-shadow: inset 3px 0 0 var(--danger); }
